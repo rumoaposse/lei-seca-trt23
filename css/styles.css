@@ -1371,6 +1371,62 @@ a {
   background: var(--border);
 }
 
+/* ---------- Cloud Sync Topbar Pill & Card ---------- */
+.sync-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-subtle);
+  color: var(--text-secondary);
+  font-size: 11.5px;
+  font-weight: 700;
+  transition: all 0.15s;
+}
+
+.sync-pill:hover {
+  border-color: var(--primary-border);
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.sync-pill.connected {
+  background: var(--success-soft);
+  border-color: var(--success-border);
+  color: var(--success);
+}
+
+.sync-pill.syncing {
+  background: var(--primary-soft);
+  border-color: var(--primary-border);
+  color: var(--primary);
+}
+
+.sync-pill.error {
+  background: var(--danger-soft);
+  border-color: var(--danger-border);
+  color: var(--danger);
+}
+
+.sync-card {
+  border: 1px solid var(--primary-border);
+  background: var(--surface);
+  border-radius: var(--radius-lg);
+  padding: 16px;
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  margin-bottom: 12px;
+}
+
+.badge-fcc {
+  background: linear-gradient(135deg, #4338ca, #7c3aed);
+  color: #ffffff;
+}
+
 .nav-item {
   position: relative;
   border: none;

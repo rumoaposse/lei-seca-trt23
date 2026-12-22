@@ -22,7 +22,7 @@
     },
     settings: {
       theme: 'light',
-      hideArticleBeforeAnswer: false,
+      hideArticleBeforeAnswer: true,
       sessionSize: 30,
       expandLiteralVariants: true
     }
@@ -52,7 +52,7 @@
         : base.streak,
       settings: {
         theme: raw.settings && raw.settings.theme === 'dark' ? 'dark' : 'light',
-        hideArticleBeforeAnswer: Boolean(raw.settings && raw.settings.hideArticleBeforeAnswer),
+        hideArticleBeforeAnswer: raw.settings && typeof raw.settings.hideArticleBeforeAnswer === 'boolean' ? raw.settings.hideArticleBeforeAnswer : true,
         sessionSize: raw.settings && typeof raw.settings.sessionSize === 'number' ? raw.settings.sessionSize : 30,
         expandLiteralVariants: raw.settings && typeof raw.settings.expandLiteralVariants === 'boolean' ? raw.settings.expandLiteralVariants : true
       }

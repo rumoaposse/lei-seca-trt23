@@ -1,22 +1,17 @@
 /* ==========================================================================
-   Lei Seca Flash — Motor Offline de Parsing e Geração de Pegadinhas
-   100% Offline • Especializado na sintaxe de Lei Seca Brasileira (Planalto/PDF)
+   Lei Seca TRT 23 — Motor Offline Nível Superior FCC (AJAJ + TJAA)
+   100% Baseado em Texto Literal Oficial • ZERO Pegadinhas Óbvias ("não será")
+   Foco em: Exceções suprimidas, Institutos irmãos, Prazos plausíveis e Confrontos
    ========================================================================== */
 
 (function (global) {
   'use strict';
 
-  /* ---------- Limpeza de ruído de Planalto / PDF ---------- */
   function cleanLegalNoise(rawText) {
     if (!rawText) return '';
     let text = rawText.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
-
-    // Remove anotações legislativas típicas do Planalto entre parênteses
     text = text.replace(/\(\s*(Reda[çc][ãa]o\s+dada|Inclu[ií]d[oa]|Vide|Vig[êe]ncia|Acrescentad[oa]|Alterad[oa]|Renumerad[oa]|Promulga[çc][ãa]o|Regulamento|Produ[çc][ãa]o\s+de\s+efeito)[^)]*\)/gi, '');
-    // Remove referências de notas tipo "(EC nº 45/2004)"
     text = text.replace(/\(\s*EC\s*n[º°]?\s*\d+[^)]*\)/gi, '');
-
-    // Normaliza espaços múltiplos mantendo quebras de linha
     text = text.replace(/[ \t]+/g, ' ');
     return text.trim();
   }
@@ -27,167 +22,13 @@
     if (/^\(?revogad[oa]/i.test(trimmed)) return true;
     if (/\(revogad[oa]\s+pel[oa][^)]*\)\s*\.?$/i.test(trimmed)) return true;
     if (/^\(?vetad[oa]\)?\.?$/i.test(trimmed)) return true;
-    // Cabeçalhos puros (TÍTULO I, CAPÍTULO II, Seção III, Subseção I, LIVRO I)
     if (/^(T[ÍI]TULO|CAP[ÍI]TULO|SE[ÇC][ÃA]O|SUBSE[ÇC][ÃA]O|LIVRO|PARTE)\s+[IVXLCDM0-9]+/i.test(trimmed) && trimmed.length < 95) {
       return true;
     }
-    // Linha toda em CAIXA ALTA curta (título de capítulo)
     if (trimmed.length < 75 && trimmed === trimmed.toUpperCase() && !/^ART\.?/i.test(trimmed)) {
       return true;
     }
     return false;
-  }
-
-  /* ---------- Parser Estrutural de Artigos, Parágrafos e Incisos ---------- */
-  function parseLegalProvisions(rawText) {
-    const cleaned = cleanLegalNoise(rawText);
-    if (!cleaned) return [];
-
-    const rawLines = cleaned.split('\n').map(l => l.trim()).filter(Boolean);
-    const mergedBlocks = [];
-
-    // Padrões que iniciam um novo dispositivo legal (inclui Súmulas, OJs e Teses Prevalecentes)
-    const startPattern = /^(Art\.?\s*\d+[º°oO]?(-[A-Z])?\.?|§\s*\d+[º°oO]?\.?|Par[áa]grafo\s+[úu]nico\.?|S[úu]mula(\s+Vinculante)?\s*n?[º°]?\s*\d+|OJ\s*n?[º°]?\s*\d+|Orienta[çc][ãa]o\s+Jurisprudencial\s*n?[º°]?\s*\d+|Tese\s+(Jur[íi]dica\s+)?Prevalecente\s*n?[º°]?\s*\d+|[IVXLCDM]+\s*[-–—.]\s|[a-z]\)\s)/i;
-
-    for (const line of rawLines) {
-      if (isRevokedOrHeading(line)) continue;
-      if (startPattern.test(line) || mergedBlocks.length === 0) {
-        mergedBlocks.push(line);
-      } else {
-        // Continuação de linha quebrada de PDF
-        mergedBlocks[mergedBlocks.length - 1] += ' ' + line;
-      }
-    }
-
-    const provisions = [];
-    let currentArticle = '';
-    let currentCaputLead = '';
-
-    for (const block of mergedBlocks) {
-      const text = block.replace(/\s+/g, ' ').trim();
-      if (/\(revogad[oa]/i.test(text) || /\(vetad[oa]\)/i.test(text)) continue;
-
-      // 0) Súmula, Súmula Vinculante, OJ ou Tese Prevalecente (TST / STF / STJ / TRT-23)
-      const jurMatch = text.match(/^((?:S[úu]mula(?:\s+Vinculante)?|OJ|Orienta[çc][ãa]o\s+Jurisprudencial|Tese\s+(?:Jur[íi]dica\s+)?Prevalecente)\s*n?[º°]?\s*\d+(?:\s*(?:do|da)\s+[A-Z0-9\-]+)?)\s*[.:–—-]?\s*(.+)$/i);
-      if (jurMatch) {
-        currentArticle = jurMatch[1].trim();
-        const body = jurMatch[2].trim();
-        currentCaputLead = body.endsWith(':') ? body : '';
-        if (body.length >= 28 && !body.endsWith(':')) {
-          provisions.push({
-            articleRef: currentArticle,
-            body: ensureSentence(body),
-            literalText: `${currentArticle} — ${body}`
-          });
-        }
-        continue;
-      }
-
-      // 1) Artigo (caput)
-      const artMatch = text.match(/^Art\.?\s*(\d+(?:-[A-Za-z])?)[º°oO]?\.?\s*[-–—]?\s*(.+)$/i);
-      if (artMatch) {
-        const artNum = artMatch[1];
-        const ord = /^\d+$/.test(artNum) && Number(artNum) <= 9 ? 'º' : '';
-        currentArticle = `Art. ${artNum}${ord}`;
-        const body = artMatch[2].trim();
-        currentCaputLead = body.endsWith(':') ? body : '';
-
-        // Se o caput for apenas um introdutor curto com ":", guarda para compor os incisos
-        if (body.endsWith(':') && body.length < 130) {
-          continue;
-        }
-        if (body.length >= 30) {
-          provisions.push({
-            articleRef: currentArticle,
-            body: ensureSentence(body),
-            literalText: `${currentArticle}. ${body}`
-          });
-        }
-        continue;
-      }
-
-      // 2) Parágrafo (§ 1º ou Parágrafo único)
-      const parMatch = text.match(/^(§\s*\d+[º°oO]?|Par[áa]grafo\s+[úu]nico)\.?\s*[-–—]?\s*(.+)$/i);
-      if (parMatch) {
-        const parLabel = parMatch[1].replace(/\s+/g, ' ').trim();
-        const body = parMatch[2].trim();
-        const ref = currentArticle ? `${currentArticle}, ${parLabel}` : parLabel;
-        currentCaputLead = body.endsWith(':') ? body : currentCaputLead;
-
-        if (body.endsWith(':') && body.length < 130) {
-          continue;
-        }
-        if (body.length >= 28) {
-          provisions.push({
-            articleRef: ref,
-            body: ensureSentence(body),
-            literalText: `${ref} — ${body}`
-          });
-        }
-        continue;
-      }
-
-      // 3) Inciso romano (I - ..., XI - ...)
-      const incMatch = text.match(/^([IVXLCDM]+)\s*[-–—]\s*(.+)$/);
-      if (incMatch) {
-        const roman = incMatch[1];
-        let body = incMatch[2].trim().replace(/;\s*(e|ou)?$/i, '.').replace(/;$/, '.');
-        const ref = currentArticle ? `${currentArticle}, ${roman}` : `Inciso ${roman}`;
-
-        // Se o inciso for frase curta dependente do caput terminado em ":", junta com o caput
-        let fullStatement = body;
-        if (currentCaputLead && body.length < 85 && /^[a-zà-ú]/.test(body)) {
-          fullStatement = `${currentCaputLead.replace(/:$/, '')}: ${body}`;
-        }
-
-        if (fullStatement.length >= 28) {
-          provisions.push({
-            articleRef: ref,
-            body: ensureSentence(fullStatement),
-            literalText: `${ref} — ${fullStatement}`
-          });
-        }
-        continue;
-      }
-
-      // 4) Alínea (a) ...)
-      const aliMatch = text.match(/^([a-z])\)\s*(.+)$/);
-      if (aliMatch) {
-        const letter = aliMatch[1];
-        let body = aliMatch[2].trim().replace(/;\s*(e|ou)?$/i, '.').replace(/;$/, '.');
-        const ref = currentArticle ? `${currentArticle}, "${letter}"` : `Alínea "${letter}"`;
-        let fullStatement = body;
-        if (currentCaputLead && body.length < 85) {
-          fullStatement = `${currentCaputLead.replace(/:$/, '')}: ${body}`;
-        }
-        if (fullStatement.length >= 28) {
-          provisions.push({
-            articleRef: ref,
-            body: ensureSentence(fullStatement),
-            literalText: `${ref} — ${fullStatement}`
-          });
-        }
-        continue;
-      }
-
-      // 5) Fallback: texto corrido sem prefixo de artigo
-      if (text.length >= 35) {
-        // Divide em sentenças longas se o bloco for enorme
-        const sentences = text.length > 320
-          ? text.split(/(?<=[.;])\s+(?=[A-ZÁÉÍÓÚÂÊÔÃÕÇ])/).filter(s => s.trim().length >= 35)
-          : [text];
-
-        sentences.forEach((s, idx) => {
-          provisions.push({
-            articleRef: currentArticle || `Trecho ${provisions.length + 1}`,
-            body: ensureSentence(s.trim()),
-            literalText: s.trim()
-          });
-        });
-      }
-    }
-
-    return provisions;
   }
 
   function ensureSentence(str) {
@@ -201,579 +42,699 @@
 
   function preserveCase(original, replacement) {
     if (!original || !replacement) return replacement;
-    if (original === original.toUpperCase() && original.length > 1) {
-      return replacement.toUpperCase();
-    }
+    if (original === original.toUpperCase() && original.length > 1) return replacement.toUpperCase();
     if (original.charAt(0) === original.charAt(0).toUpperCase()) {
       return replacement.charAt(0).toUpperCase() + replacement.slice(1);
     }
     return replacement.toLowerCase();
   }
 
-  /* ---------- Regras Estratégicas de Pegadinha (Estilo Cespe / Decorando a Lei Seca) ---------- */
-  const TRAP_RULES = [
-    // === PRIORIDADE 1: Prazos com número + extenso estilo Planalto (ex: "2 (dois) anos") ===
+  /* ---------- Parser Estrutural (Art., §, Incisos, Súmulas, OJs, Teses) ---------- */
+  function parseLegalProvisions(rawText) {
+    const cleaned = cleanLegalNoise(rawText);
+    if (!cleaned) return [];
+
+    const rawLines = cleaned.split('\n').map(l => l.trim()).filter(Boolean);
+    const mergedBlocks = [];
+    const startPattern = /^(Art\.?\s*\d+[º°oO]?(-[A-Z])?\.?|§\s*\d+[º°oO]?\.?|Par[áa]grafo\s+[úu]nico\.?|S[úu]mula(\s+Vinculante)?\s*n?[º°]?\s*\d+|OJ\s*n?[º°]?\s*\d+|Orienta[çc][ãa]o\s+Jurisprudencial\s*n?[º°]?\s*\d+|Tese\s+(Jur[íi]dica\s+)?Prevalecente\s*n?[º°]?\s*\d+|[IVXLCDM]+\s*[-–—.]\s|[a-z]\)\s)/i;
+
+    for (const line of rawLines) {
+      if (isRevokedOrHeading(line)) continue;
+      if (startPattern.test(line) || mergedBlocks.length === 0) {
+        mergedBlocks.push(line);
+      } else {
+        mergedBlocks[mergedBlocks.length - 1] += ' ' + line;
+      }
+    }
+
+    const provisions = [];
+    let currentArticle = '';
+    let currentCaputLead = '';
+
+    for (const block of mergedBlocks) {
+      const text = block.replace(/\s+/g, ' ').trim();
+      if (/\(revogad[oa]/i.test(text) || /\(vetad[oa]\)/i.test(text)) continue;
+
+      const jurMatch = text.match(/^((?:S[úu]mula(?:\s+Vinculante)?|OJ|Orienta[çc][ãa]o\s+Jurisprudencial|Tese\s+(?:Jur[íi]dica\s+)?Prevalecente)\s*n?[º°]?\s*\d+(?:\s*(?:do|da)\s+[A-Z0-9\-]+)?)\s*[.:–—-]?\s*(.+)$/i);
+      if (jurMatch) {
+        currentArticle = jurMatch[1].trim();
+        const body = jurMatch[2].trim();
+        currentCaputLead = body.endsWith(':') ? body : '';
+        if (body.length >= 28 && !body.endsWith(':')) {
+          provisions.push({ articleRef: currentArticle, body: ensureSentence(body), literalText: `${currentArticle} — ${body}` });
+        }
+        continue;
+      }
+
+      const artMatch = text.match(/^Art\.?\s*(\d+(?:-[A-Za-z])?)[º°oO]?\.?\s*[-–—]?\s*(.+)$/i);
+      if (artMatch) {
+        const artNum = artMatch[1];
+        const ord = /^\d+$/.test(artNum) && Number(artNum) <= 9 ? 'º' : '';
+        currentArticle = `Art. ${artNum}${ord}`;
+        const body = artMatch[2].trim();
+        currentCaputLead = body.endsWith(':') ? body : '';
+        if (body.endsWith(':') && body.length < 130) continue;
+        if (body.length >= 30) {
+          provisions.push({ articleRef: currentArticle, body: ensureSentence(body), literalText: `${currentArticle}. ${body}` });
+        }
+        continue;
+      }
+
+      const parMatch = text.match(/^(§\s*\d+[º°oO]?|Par[áa]grafo\s+[úu]nico)\.?\s*[-–—]?\s*(.+)$/i);
+      if (parMatch) {
+        const parLabel = parMatch[1].replace(/\s+/g, ' ').trim();
+        const body = parMatch[2].trim();
+        const ref = currentArticle ? `${currentArticle}, ${parLabel}` : parLabel;
+        currentCaputLead = body.endsWith(':') ? body : currentCaputLead;
+        if (body.endsWith(':') && body.length < 130) continue;
+        if (body.length >= 28) {
+          provisions.push({ articleRef: ref, body: ensureSentence(body), literalText: `${ref} — ${body}` });
+        }
+        continue;
+      }
+
+      const incMatch = text.match(/^([IVXLCDM]+)\s*[-–—]\s*(.+)$/);
+      if (incMatch) {
+        const roman = incMatch[1];
+        let body = incMatch[2].trim().replace(/;\s*(e|ou)?$/i, '.').replace(/;$/, '.');
+        const ref = currentArticle ? `${currentArticle}, ${roman}` : `Inciso ${roman}`;
+        let fullStatement = body;
+        if (currentCaputLead && body.length < 85 && /^[a-zà-ú]/.test(body)) {
+          fullStatement = `${currentCaputLead.replace(/:$/, '')}: ${body}`;
+        }
+        if (fullStatement.length >= 28) {
+          provisions.push({ articleRef: ref, body: ensureSentence(fullStatement), literalText: `${ref} — ${fullStatement}` });
+        }
+        continue;
+      }
+
+      const aliMatch = text.match(/^([a-z])\)\s*(.+)$/);
+      if (aliMatch) {
+        const letter = aliMatch[1];
+        let body = aliMatch[2].trim().replace(/;\s*(e|ou)?$/i, '.').replace(/;$/, '.');
+        const ref = currentArticle ? `${currentArticle}, "${letter}"` : `Alínea "${letter}"`;
+        let fullStatement = body;
+        if (currentCaputLead && body.length < 85) {
+          fullStatement = `${currentCaputLead.replace(/:$/, '')}: ${body}`;
+        }
+        if (fullStatement.length >= 28) {
+          provisions.push({ articleRef: ref, body: ensureSentence(fullStatement), literalText: `${ref} — ${fullStatement}` });
+        }
+        continue;
+      }
+
+      if (text.length >= 35) {
+        const sentences = text.length > 320
+          ? text.split(/(?<=[.;])\s+(?=[A-ZÁÉÍÓÚÂÊÔÃÕÇ])/).filter(s => s.trim().length >= 35)
+          : [text];
+        sentences.forEach((s) => {
+          provisions.push({ articleRef: currentArticle || `Dispositivo ${provisions.length + 1}`, body: ensureSentence(s.trim()), literalText: s.trim() });
+        });
+      }
+    }
+
+    return provisions;
+  }
+
+  /* ==========================================================================
+     REGRAS CIRÚRGICAS NÍVEL SUPERIOR FCC (SEM NEGATIVAS ÓBVIAS!)
+     Prioridade 1: Exceções/Ressalvas e Institutos Irmãos (mais difíceis!)
+     Prioridade 2: Prazos, Percentuais e Quóruns Plausíveis (CLT × CPC × CF)
+     Prioridade 3: Requisitos, Espécies Normativas e Competências Sutis
+     ========================================================================== */
+  const FCC_TRAP_RULES = [
+    /* === PRIORIDADE 1: INSTITUTOS IRMÃOS & EXCEÇÕES SILENCIOSAS (NÍVEL AJAJ/TJAA) === */
     {
       priority: 1,
-      trapType: 'Prazo alterado',
-      regex: /\b2\s*\(dois\)\s*anos\b/i,
-      replace: '3 (três) anos',
-      tip: 'Atenção redobrada aos prazos numéricos da lei seca: a banca alterou o número de anos.'
+      trapType: 'Instituto irmão trocado (Suspensão × Interrupção)',
+      regex: /\binterrompem o prazo\b/i,
+      replace: 'suspendem o prazo',
+      tip: 'Clássica de nível superior FCC: interromper ZERA o prazo; suspender apenas PAUSA o prazo.'
     },
     {
       priority: 1,
-      trapType: 'Prazo alterado',
-      regex: /\b3\s*\(tr[êe]s\)\s*anos\b/i,
-      replace: '2 (dois) anos',
-      tip: 'Pegadinha clássica de prazo: o texto legal estabelece 3 (três) anos.'
+      trapType: 'Instituto irmão trocado (Revogação × Suspensão de eficácia)',
+      regex: /\bsuspende a efic[áa]cia\b/i,
+      replace: 'revoga expressamente a vigência',
+      tip: 'Na competência concorrente (Art. 24, § 4º CF), a lei federal superveniente SUSPENDE A EFICÁCIA — não revoga!'
     },
     {
       priority: 1,
-      trapType: 'Prazo alterado',
-      regex: /\b5\s*\(cinco\)\s*anos\b/i,
-      replace: '3 (três) anos',
-      tip: 'Confira o prazo literal na lei: não são 3 anos, mas 5 (cinco) anos.'
+      trapType: 'Instituto irmão trocado (Decadência × Prescrição)',
+      regex: /\bdecai em\b/i,
+      replace: 'prescreve em',
+      tip: 'Pegadinha fina de nível superior: o dispositivo estabelece prazo DECADENCIAL, não prescricional.'
     },
     {
       priority: 1,
+      trapType: 'Instituto irmão trocado (Prescrição × Decadência)',
+      regex: /\bprescreve em\b/i,
+      replace: 'decai em',
+      tip: 'Atenção técnica: trata-se de prazo PRESCRICIONAL na letra da lei, não decadencial.'
+    },
+    {
+      priority: 1,
+      trapType: 'Instituto irmão trocado (Nulidade × Anulabilidade)',
+      regex: /\b[ée] anul[áa]vel\b/i,
+      replace: 'é nulo de pleno direito',
+      tip: 'Nível superior FCC: o vício gera ANULABILIDADE (prazo decadencial, passível de confirmação), não nulidade absoluta!'
+    },
+    {
+      priority: 1,
+      trapType: 'Instituto irmão trocado (Nulidade × Anulabilidade)',
+      regex: /\b[ée] nul([oa]) o neg[óo]cio\b/i,
+      replace: 'é anulável o negócio',
+      tip: 'Simulação e vícios graves geram NULIDADE ABSOLUTA, não mera anulabilidade.'
+    },
+    {
+      priority: 1,
+      trapType: 'Natureza jurídica trocada (Indenizatória × Salarial)',
+      regex: /\bnatureza indenizat[óo]ria\b/i,
+      replace: 'natureza salarial',
+      tip: 'Verba de natureza INDENIZATÓRIA não integra o salário nem gera reflexos em 13º, férias e FGTS!'
+    },
+    {
+      priority: 1,
+      trapType: 'Extensão alterada (Reforma Trabalhista)',
+      regex: /\bapenas do per[íi]odo suprimido\b/i,
+      replace: 'correspondente ao período integral do intervalo',
+      tip: 'Confronto Reforma Trabalhista × Súmula 437 antiga: hoje paga-se APENAS o período suprimido, com natureza indenizatória!'
+    },
+    {
+      priority: 1,
+      trapType: 'Responsabilidade trocada (Subsidiária × Solidária)',
+      regex: /\bsubsidiariamente\b/i,
+      replace: 'solidariamente',
+      tip: 'Responsabilidade SUBSIDIÁRIA (exige benefício de ordem) ≠ SOLIDÁRIA!'
+    },
+    {
+      priority: 1,
+      trapType: 'Responsabilidade trocada (Solidária × Subsidiária)',
+      regex: /\bsolidariamente\b/i,
+      replace: 'subsidiariamente',
+      tip: 'Atenção ao regime de responsabilidade literal previsto no dispositivo.'
+    },
+    {
+      priority: 1,
+      trapType: 'Regime de responsabilidade trocado (Objetiva × Subjetiva)',
+      regex: /\bresponsabilizadas objetivamente\b/i,
+      replace: 'responsabilizadas subjetivamente, mediante comprovação de culpa',
+      tip: 'A norma estabelece responsabilidade OBJETIVA (independentemente de culpa).'
+    },
+    {
+      priority: 1,
+      trapType: 'Elemento subjetivo trocado (Dolo × Culpa)',
+      regex: /\bcondutas dolosas\b/i,
+      replace: 'condutas dolosas ou culposas',
+      tip: 'Pegadinha mortal pós-Lei 14.230/21: a norma restringe-se exclusivamente a condutas DOLOSAS!'
+    },
+    {
+      priority: 1,
+      trapType: 'Elemento subjetivo trocado (Dolo × Culpa)',
+      regex: /\bconduta dolosa\b/i,
+      replace: 'conduta dolosa ou culposa',
+      tip: 'O dispositivo exige expressamente conduta DOLOSA (não basta culpa!).'
+    },
+    {
+      priority: 1,
+      trapType: 'Regime de responsabilização alterado (LINDB)',
+      regex: /\bdolo ou erro grosseiro\b/i,
+      replace: 'dolo ou culpa, em qualquer grau',
+      tip: 'Art. 28 da LINDB: culpa leve NÃO responsabiliza pessoalmente o agente — exige dolo ou ERRO GROSSEIRO!'
+    },
+    {
+      priority: 1,
+      trapType: 'Regresso trocado (Subjetivo × Objetivo)',
+      regex: /\bnos casos de dolo ou culpa\b/i,
+      replace: 'independentemente da comprovação de dolo ou culpa',
+      tip: 'Ação regressiva contra o agente público exige DOLO ou CULPA (responsabilidade subjetiva).'
+    },
+    {
+      priority: 1,
+      trapType: 'Exceção suprimida silenciosamente',
+      regex: /\bsalvo comprovada m[áa]-f[ée]\b/i,
+      replace: 'ainda que comprovada má-fé do destinatário',
+      tip: 'A banca suprimiu a ressalva legal ("salvo comprovada má-fé") — clássica da FCC!'
+    },
+    {
+      priority: 1,
+      trapType: 'Exceção suprimida silenciosamente',
+      regex: /\bsalvo se j[áa] titular de mandato eletivo e candidato [àa] reelei[çc][ãa]o\b/i,
+      replace: 'ainda que já titular de mandato eletivo e candidato à reeleição',
+      tip: 'Exceção literal do Art. 14, § 7º da CF: quem já é titular de mandato e concorre à reeleição não sofre inelegibilidade reflexa!'
+    },
+    {
+      priority: 1,
+      trapType: 'Exceção suprimida silenciosamente',
+      regex: /\bdesde que estes n[ãa]o estejam a servi[çc]o de seu pa[íi]s\b/i,
+      replace: 'ainda que ambos estejam a serviço oficial de seu país de origem',
+      tip: 'Critério jus soli temperado: filhos de pais estrangeiros a serviço de seu país NÃO são brasileiros natos.'
+    },
+    {
+      priority: 1,
+      trapType: 'Exceção suprimida silenciosamente',
+      regex: /\bressalvadas situa[çc][õo]es que acarretem apatridia\b/i,
+      replace: 'ainda que o pedido acarrete situação de apatridia',
+      tip: 'EC 131/2023 (Art. 12, § 4º, II): o pedido expresso de perda da nacionalidade é ressalvado em caso de apatridia!'
+    },
+    {
+      priority: 1,
+      trapType: 'Exceção suprimida silenciosamente',
+      regex: /\bsalvo em caso de guerra declarada\b/i,
+      replace: 'não se admitindo exceção sequer em caso de guerra declarada',
+      tip: 'A CF/88 admite pena de morte excepcionalmente em caso de guerra declarada (Art. 5º, XLVII, "a").'
+    },
+    {
+      priority: 1,
+      trapType: 'Exceção suprimida silenciosamente',
+      regex: /\bsalvo comprova[çc][ãa]o de haver o prestador dos servi[çc]os obtido novo emprego\b/i,
+      replace: 'mesmo diante da comprovação de obtenção de novo emprego',
+      tip: 'Súmula 276 do TST: o pedido de dispensa só exime o pagamento se comprovada a obtenção de NOVO EMPREGO!'
+    },
+    {
+      priority: 1,
+      trapType: 'Efeito temporal trocado (Ex nunc × Ex tunc)',
+      regex: /\befeito ex nunc\b/i,
+      replace: 'efeito ex tunc, como regra geral',
+      tip: 'Na cautelar em ADI (Art. 11, § 1º, Lei 9.868), a regra é efeito EX NUNC (para frente)!'
+    },
+    {
+      priority: 1,
+      trapType: 'Instituto jurídico trocado (RJU 8.112)',
+      regex: /\btornado sem efeito o ato de provimento\b/i,
+      replace: 'exonerado de ofício o servidor nomeado',
+      tip: 'Antes da posse não há exoneração: o ato de provimento é TORNADO SEM EFEITO (Art. 13, § 6º, Lei 8.112)!'
+    },
+    {
+      priority: 1,
+      trapType: 'Instituto jurídico trocado (RJU 8.112)',
+      regex: /\bser[áa] exonerado\b/i,
+      replace: 'será demitido a bem do serviço público',
+      tip: 'Demissão é penalidade disciplinar; não entrar em exercício no prazo gera EXONERAÇÃO (Art. 15, § 2º)!'
+    },
+    {
+      priority: 1,
+      trapType: 'Requisito de remuneração trocado',
+      regex: /\bremunera[çc][ãa]o proporcional ao tempo de servi[çc]o\b/i,
+      replace: 'remuneração integral do cargo efetivo',
+      tip: 'Art. 41, § 3º CF: na disponibilidade o servidor estável recebe remuneração PROPORCIONAL ao tempo de serviço!'
+    },
+    {
+      priority: 1,
+      trapType: 'Competência trocada (Apreciar × Julgar)',
+      regex: /\bapreciar as contas\b/i,
+      replace: 'julgar definitivamente as contas',
+      tip: 'Contas do Presidente: TCU APRECIA (parecer prévio) e o Congresso Nacional JULGA!'
+    },
+    {
+      priority: 1,
+      trapType: 'Autoridade trocada (AGU × PGR)',
+      regex: /\bAdvogado-Geral da Uni[ãa]o\b/i,
+      replace: 'Procurador-Geral da República',
+      tip: 'Atenção: na ADI (Art. 103, § 3º CF), quem defende o ato impugnado é o AGU, não o PGR!'
+    },
+    {
+      priority: 1,
+      trapType: 'Instrumento coletivo trocado (Individual × Coletivo)',
+      regex: /\bacordo individual escrito\b/i,
+      replace: 'exclusivamente convenção ou acordo coletivo de trabalho',
+      tip: 'Art. 59, § 5º CLT: banco de horas até 6 meses pode ser pactuado por ACORDO INDIVIDUAL ESCRITO!'
+    },
+    {
+      priority: 1,
+      trapType: 'Reforma Trabalhista × Regra Antiga',
+      regex: /\bvedada a compensa[çc][ãa]o\b/i,
+      replace: 'admitida a compensação proporcional',
+      tip: 'Tanto no Art. 791-A, § 3º CLT quanto no Art. 85, § 14 CPC é VEDADA a compensação de honorários!'
+    },
+    {
+      priority: 1,
+      trapType: 'Reforma Trabalhista × Regra Antiga',
+      regex: /\bvedada a ultratividade\b/i,
+      replace: 'admitida a ultratividade até nova negociação',
+      tip: 'Art. 614, § 3º CLT + ADPF 323 STF: a ultratividade das normas coletivas é expressamente VEDADA!'
+    },
+    {
+      priority: 1,
+      trapType: 'Garantia processual trocada (CPC × CLT)',
+      regex: /\bindependentemente de penhora, dep[óo]sito ou cau[çc][ãa]o\b/i,
+      replace: 'mediante prévia garantia integral do juízo por penhora ou depósito',
+      tip: 'Pegadinha clássica CPC × CLT! No CPC (Art. 914), os embargos à execução INDEPENDEM de garantia do juízo; na CLT (Art. 884) exigem!'
+    },
+    {
+      priority: 1,
+      trapType: 'Princípio civil invertido',
+      regex: /\bA solidariedade n[ãa]o se presume\b/i,
+      replace: 'A solidariedade presume-se nas obrigações com pluralidade de sujeitos',
+      tip: 'Art. 265 CC: a solidariedade JAMAIS se presume — resulta da lei ou da vontade das partes!'
+    },
+    {
+      priority: 1,
+      trapType: 'Regra de grupo econômico (Reforma)',
+      regex: /\bN[ãa]o caracteriza grupo econ[ôo]mico a mera identidade de s[óo]cios\b/i,
+      replace: 'Caracteriza grupo econômico trabalhista a mera identidade de sócios',
+      tip: 'Art. 2º, § 3º CLT: mera identidade de sócios NÃO basta; exige interesse integrado, comunhão de interesses e atuação conjunta!'
+    },
+
+    /* === PRIORIDADE 2: PRAZOS, PERCENTUAIS E QUÓRUNS PLAUSÍVEIS (FCC CLÁSSICA) === */
+    {
+      priority: 2,
+      trapType: 'Percentual trocado (CLT × CPC)',
+      regex: /\bm[íi]nimo de 5% \(cinco por cento\) e o m[áa]ximo de 15%/i,
+      replace: 'mínimo de 10% (dez por cento) e o máximo de 20%',
+      tip: 'CLT (Art. 791-A) = 5% a 15%. CPC (Art. 85, § 2º) = 10% a 20%!'
+    },
+    {
+      priority: 2,
+      trapType: 'Percentual trocado (CPC × CLT)',
+      regex: /\bm[íi]nimo de dez e o m[áa]ximo de vinte por cento\b/i,
+      replace: 'mínimo de cinco e o máximo de quinze por cento',
+      tip: 'No CPC os honorários vão de 10% a 20% (5% a 15% é na CLT!).'
+    },
+    {
+      priority: 2,
+      trapType: 'Percentual alterado',
+      regex: /\b40% \(quarenta por cento\)\b/i,
+      replace: '50% (cinquenta por cento)',
+      tip: 'Percentual literal no dispositivo é de 40%.'
+    },
+    {
+      priority: 2,
+      trapType: 'Tipo de contagem trocado (Úteis × Corridos)',
+      regex: /\bdias [úu]teis\b/i,
+      replace: 'dias corridos',
+      tip: 'Atenção: o dispositivo determina expressamente a contagem em DIAS ÚTEIS.'
+    },
+    {
+      priority: 2,
+      trapType: 'Tipo de contagem trocado (Corridos × Úteis)',
+      regex: /\bdias corridos\b/i,
+      replace: 'dias úteis',
+      tip: 'Atenção: este prazo específico corre em DIAS CORRIDOS na letra da lei!'
+    },
+    {
+      priority: 2,
+      trapType: 'Quórum constitucional trocado',
+      regex: /\btr[êe]s quintos\b/i,
+      replace: 'dois terços',
+      tip: 'Quórum cirúrgico: 3/5 (EC / tratados DH Art. 5º § 3º) ≠ 2/3 (SV / modulação ADI / autorização impeachment)!'
+    },
+    {
+      priority: 2,
+      trapType: 'Quórum constitucional trocado',
+      regex: /\bdois ter[çc]os\b/i,
+      replace: 'três quintos',
+      tip: 'Atenção ao quórum qualificado: o dispositivo exige DOIS TERÇOS (2/3), não três quintos (3/5).'
+    },
+    {
+      priority: 2,
+      trapType: 'Quórum trocado',
+      regex: /\bmaioria absoluta\b/i,
+      replace: 'maioria simples dos presentes',
+      tip: 'Maioria absoluta (metade + 1 de TODOS os membros) ≠ maioria simples (dos presentes).'
+    },
+    {
+      priority: 2,
+      trapType: 'Rito legislativo alterado',
+      regex: /\bem dois turnos\b/i,
+      replace: 'em turno único',
+      tip: 'A norma exige deliberação em DOIS TURNOS.'
+    },
+    {
+      priority: 2,
+      trapType: 'Idade constitucional desatualizada (EC 122/22)',
+      regex: /\bmenos de setenta anos\b/i,
+      replace: 'menos de sessenta e cinco anos',
+      tip: 'EC 122/2022 elevou a idade máxima de 65 para MENOS DE 70 ANOS!'
+    },
+    {
+      priority: 2,
+      trapType: 'Prazo alterado (Vitaliciedade × Estabilidade)',
+      regex: /\bap[óo]s dois anos de exerc[íi]cio\b/i,
+      replace: 'após três anos de exercício',
+      tip: 'Vitaliciedade no 1º grau = 2 ANOS (Art. 95, I CF). Estabilidade do servidor = 3 ANOS (Art. 41 CF)!'
+    },
+    {
+      priority: 2,
+      trapType: 'Prazo alterado (Estabilidade × Vitaliciedade)',
+      regex: /\bap[óo]s tr[êe]s anos de efetivo exerc[íi]cio\b/i,
+      replace: 'após dois anos de efetivo exercício',
+      tip: 'Estabilidade constitucional exige 3 ANOS de efetivo exercício!'
+    },
+    {
+      priority: 2,
+      trapType: 'Prazo recursal trocado (CLT × CPC)',
+      regex: /\bprazo de 8 \(oito\) dias\b/i,
+      replace: 'prazo de 15 (quinze) dias',
+      tip: 'Processo do Trabalho = 8 dias úteis (15 dias é o prazo unificado do CPC!).'
+    },
+    {
+      priority: 2,
+      trapType: 'Prazo recursal trocado (CPC × CLT)',
+      regex: /\bprazo de 15 \(quinze\) dias\b/i,
+      replace: 'prazo de 8 (oito) dias',
+      tip: 'No CPC o prazo geral é de 15 dias úteis (8 dias é da CLT!).'
+    },
+    {
+      priority: 2,
       trapType: 'Prazo alterado',
-      regex: /\b36\s*\(trinta e seis\)\s*meses\b/i,
+      regex: /\b8 \(oito\) anos\b/i,
+      replace: '5 (cinco) anos',
+      tip: 'Nova LIA (Lei 14.230/21): prescrição passou para 8 ANOS!'
+    },
+    {
+      priority: 2,
+      trapType: 'Prazo alterado',
+      regex: /\b36 \(trinta e seis\) meses\b/i,
       replace: '24 (vinte e quatro) meses',
-      tip: 'Pegadinha clássica: o prazo literal é de 36 (trinta e seis) meses (3 anos), não 24 meses.'
+      tip: 'Prazo literal de 36 meses (3 anos).'
     },
     {
-      priority: 1,
+      priority: 2,
       trapType: 'Prazo alterado',
-      regex: /\b24\s*\(vinte e quatro\)\s*meses\b/i,
-      replace: '36 (trinta e seis) meses',
-      tip: 'A banca alterou o prazo de meses previsto na literalidade da lei.'
+      regex: /\b120 \(cento e vinte\) dias\b/i,
+      replace: '180 (cento e oitenta) dias',
+      tip: 'Confira o prazo literal exato: 120 dias (não 180).'
     },
     {
-      priority: 1,
+      priority: 2,
       trapType: 'Prazo alterado',
-      regex: /\b15\s*\(quinze\)\s*dias\b/i,
-      replace: '30 (trinta) dias',
-      tip: 'Troca clássica entre 15 e 30 dias — verifique o prazo exato do dispositivo.'
+      regex: /\bcento e oitenta dias\b/i,
+      replace: 'noventa dias',
+      tip: 'O dispositivo estabelece literalmente cento e oitenta dias (180 dias).'
     },
     {
-      priority: 1,
-      trapType: 'Prazo alterado',
-      regex: /\b30\s*\(trinta\)\s*dias\b/i,
-      replace: '15 (quinze) dias',
-      tip: 'Troca clássica entre 30 e 15 dias — o dispositivo fala em 30 (trinta) dias.'
-    },
-    {
-      priority: 1,
-      trapType: 'Prazo alterado',
-      regex: /\b60\s*\(sessenta\)\s*dias\b/i,
-      replace: '30 (trinta) dias',
-      tip: 'Atenção ao prazo: a lei prevê 60 (sessenta) dias, não 30 dias.'
-    },
-    {
-      priority: 1,
-      trapType: 'Prazo alterado',
-      regex: /\btrinta dias\b/i,
-      replace: 'quinze dias',
-      tip: 'Pegadinha clássica de prazo: o dispositivo legal prevê trinta dias, não quinze.'
-    },
-    {
-      priority: 1,
-      trapType: 'Prazo alterado',
-      regex: /\bquinze dias\b/i,
-      replace: 'trinta dias',
-      tip: 'Pegadinha clássica de prazo: o dispositivo legal prevê quinze dias, não trinta.'
-    },
-    {
-      priority: 1,
+      priority: 2,
       trapType: 'Prazo alterado',
       regex: /\bsessenta dias\b/i,
       replace: 'trinta dias',
-      tip: 'Pegadinha de prazo: a literalidade da lei prevê sessenta dias.'
+      tip: 'Prazo literal no texto normativo: sessenta dias (60 dias).'
     },
     {
-      priority: 1,
+      priority: 2,
       trapType: 'Prazo alterado',
       regex: /\bnoventa dias\b/i,
       replace: 'sessenta dias',
-      tip: 'Pegadinha de prazo: a literalidade da lei prevê noventa dias.'
+      tip: 'Prazo literal no texto normativo: noventa dias (90 dias).'
     },
     {
-      priority: 1,
+      priority: 2,
+      trapType: 'Prazo alterado',
+      regex: /\btrinta dias\b/i,
+      replace: 'quinze dias',
+      tip: 'Troca clássica de prazos (30 dias × 15 dias).'
+    },
+    {
+      priority: 2,
+      trapType: 'Prazo alterado',
+      regex: /\bquinze dias\b/i,
+      replace: 'trinta dias',
+      tip: 'Troca clássica de prazos (15 dias × 30 dias).'
+    },
+    {
+      priority: 2,
+      trapType: 'Prazo alterado',
+      regex: /\bdez dias\b/i,
+      replace: 'quinze dias',
+      tip: 'O texto legal prevê literalmente DEZ dias.'
+    },
+    {
+      priority: 2,
+      trapType: 'Prazo alterado',
+      regex: /\bdois dias que antecede\b/i,
+      replace: 'três dias que antecede',
+      tip: 'Art. 134, § 3º CLT: vedado iniciar férias nos 2 DIAS que antecedem feriado ou DSR!'
+    },
+    {
+      priority: 2,
       trapType: 'Prazo alterado',
       regex: /\bquarenta e oito horas\b/i,
       replace: 'vinte e quatro horas',
-      tip: 'A banca reduziu o prazo de 48 horas para 24 horas.'
+      tip: 'Prazo literal de 48 horas no dispositivo.'
     },
     {
-      priority: 1,
+      priority: 2,
       trapType: 'Prazo alterado',
       regex: /\bvinte e quatro horas\b/i,
       replace: 'quarenta e oito horas',
-      tip: 'A banca dobrou o prazo de 24 horas para 48 horas.'
+      tip: 'Prazo literal de 24 horas no dispositivo.'
     },
     {
-      priority: 1,
-      trapType: 'Prazo alterado',
-      regex: /\bdois anos\b/i,
-      replace: 'três anos',
-      tip: 'Atenção aos prazos em anos na lei seca!'
-    },
-    {
-      priority: 1,
-      trapType: 'Prazo alterado',
-      regex: /\btr[êe]s anos\b/i,
-      replace: 'dois anos',
-      tip: 'Atenção aos prazos em anos na lei seca!'
-    },
-    {
-      priority: 1,
+      priority: 2,
       trapType: 'Prazo alterado',
       regex: /\bcinco anos\b/i,
       replace: 'três anos',
-      tip: 'A banca alterou o prazo de cinco anos previsto no artigo.'
+      tip: 'Confira o prazo em anos previsto na literalidade da norma (5 anos).'
     },
     {
-      priority: 1,
+      priority: 2,
       trapType: 'Prazo alterado',
-      regex: /\bdez anos\b/i,
-      replace: 'cinco anos',
-      tip: 'A banca alterou o prazo de dez anos previsto no artigo.'
+      regex: /\bquatro anos\b/i,
+      replace: 'dois anos',
+      tip: 'O texto legal prevê literalmente 4 anos.'
     },
     {
-      priority: 1,
-      trapType: 'Tipo de prazo trocado',
-      regex: /\bdias [úu]teis\b/i,
-      replace: 'dias corridos',
-      tip: 'Fique atento: a lei especifica dias ÚTEIS, não dias corridos.'
+      priority: 2,
+      trapType: 'Prazo alterado',
+      regex: /\bdois anos\b/i,
+      replace: 'três anos',
+      tip: 'O texto legal prevê literalmente 2 anos.'
     },
     {
-      priority: 1,
-      trapType: 'Tipo de prazo trocado',
-      regex: /\bdias corridos\b/i,
-      replace: 'dias úteis',
-      tip: 'A lei especifica dias CORRIDOS, não dias úteis.'
+      priority: 2,
+      trapType: 'Limite numérico alterado',
+      regex: /\bquarenta vezes o sal[áa]rio m[íi]nimo\b/i,
+      replace: 'sessenta vezes o salário mínimo',
+      tip: '40 salários mínimos (Sumaríssimo CLT / JEC Estadual) ≠ 60 salários mínimos (JEF Federal)!'
     },
     {
-      priority: 1,
-      trapType: 'Quórum alterado',
-      regex: /\btr[êe]s quintos\b/i,
-      replace: 'dois terços',
-      tip: 'Troca clássica de quórum constitucional: 3/5 (três quintos) ≠ 2/3 (dois terços).'
+      priority: 2,
+      trapType: 'Limite numérico alterado',
+      regex: /\bduzentos empregados\b/i,
+      replace: 'cem empregados',
+      tip: 'Representante de empregados (Art. 11 CF / Art. 510-A CLT): empresas com MAIS DE 200 empregados!'
     },
     {
-      priority: 1,
-      trapType: 'Quórum alterado',
-      regex: /\bdois ter[çc]os\b/i,
-      replace: 'maioria absoluta',
-      tip: 'Quórum alterado: a lei exige dois terços, não maioria absoluta.'
+      priority: 2,
+      trapType: 'Limite numérico alterado',
+      regex: /\bat[ée] tr[êe]s per[íi]odos\b/i,
+      replace: 'até dois períodos',
+      tip: 'Art. 134, § 1º CLT: férias podem ser fracionadas em até 3 PERÍODOS (1 >= 14 dias; demais >= 5 dias).'
     },
     {
-      priority: 1,
-      trapType: 'Quórum alterado',
-      regex: /\bmaioria absoluta\b/i,
-      replace: 'maioria simples',
-      tip: 'Quórum alterado: maioria absoluta ≠ maioria simples (relativa).'
+      priority: 2,
+      trapType: 'Limite numérico alterado',
+      regex: /\bterceiro grau\b/i,
+      replace: 'segundo grau',
+      tip: 'SV 13 (Nepotismo) = até 3º grau. Art. 14, § 7º CF (Inelegibilidade reflexa) = até 2º grau!'
     },
     {
-      priority: 1,
-      trapType: 'Quórum alterado',
-      regex: /\bdois turnos\b/i,
-      replace: 'turno único',
-      tip: 'O rito legal exige votação em dois turnos, não em turno único.'
-    },
-    {
-      priority: 1,
-      trapType: 'Prorrogação alterada',
-      regex: /\buma [úu]nica vez\b/i,
-      replace: 'sucessivas vezes',
-      tip: 'A prorrogação é admitida UMA ÚNICA VEZ, não sucessivamente.'
-    },
-    {
-      priority: 1,
-      trapType: 'Prorrogação alterada',
-      regex: /\bprorrog[áa]vel uma vez\b/i,
-      replace: 'improrrogável',
-      tip: 'O dispositivo admite prorrogação por uma vez.'
-    },
-    {
-      priority: 1,
-      trapType: 'Etapa / quantidade alterada',
-      regex: /\bduas etapas\b/i,
-      replace: 'etapa única',
-      tip: 'O dispositivo autoriza a realização em duas etapas.'
+      priority: 2,
+      trapType: 'Limite numérico alterado',
+      regex: /\bsegundo grau\b/i,
+      replace: 'terceiro grau',
+      tip: 'Atenção ao grau de parentesco exigido no dispositivo (2º grau × 3º grau)!'
     },
 
-    // === PRIORIDADE 2: Pegadinhas Jurídicas Clássicas de Termo/Instituto ===
+    /* === PRIORIDADE 3: ESPÉCIES NORMATIVAS, REQUISITOS E COMPETÊNCIAS SUTIS === */
     {
-      priority: 2,
-      trapType: 'Termo jurídico trocado',
-      regex: /\bser[áa] exonerado\b/i,
-      replace: 'será demitido',
-      tip: 'Pegadinha nº 1 de Direito Administrativo! Exoneração ≠ Demissão (demissão é penalidade disciplinar).'
-    },
-    {
-      priority: 2,
-      trapType: 'Termo jurídico trocado',
-      regex: /\btornado sem efeito o ato de provimento\b/i,
-      replace: 'exonerado de ofício o servidor',
-      tip: 'Antes da posse não há exoneração nem demissão: torna-se SEM EFEITO o ato de provimento!'
-    },
-    {
-      priority: 2,
-      trapType: 'Termo jurídico trocado',
-      regex: /\bmediante procura[çc][ãa]o espec[íi]fica\b/i,
-      replace: 'exclusivamente de forma pessoal, vedada procuração',
-      tip: 'A posse PODE dar-se mediante procuração específica (já o exercício é personalíssimo!).'
-    },
-    {
-      priority: 2,
+      priority: 3,
       trapType: 'Espécie normativa trocada',
       regex: /\blei complementar\b/i,
       replace: 'lei ordinária',
-      tip: 'Clássica de prova: o dispositivo exige LEI COMPLEMENTAR, não lei ordinária.'
+      tip: 'A norma exige expressamente LEI COMPLEMENTAR (maioria absoluta), não lei ordinária!'
     },
     {
-      priority: 2,
+      priority: 3,
       trapType: 'Espécie normativa trocada',
-      regex: /\blei ordin[áa]ria\b/i,
+      regex: /\blei espec[íi]fica\b/i,
       replace: 'lei complementar',
-      tip: 'O dispositivo menciona lei ordinária, não lei complementar.'
+      tip: 'Atenção: o dispositivo exige lei específica (ordinária), não lei complementar!'
     },
     {
-      priority: 2,
-      trapType: 'Autoridade trocada',
+      priority: 3,
+      trapType: 'Reserva de jurisdição violada',
       regex: /\bordem judicial\b/i,
-      replace: 'ordem administrativa',
-      tip: 'A reserva de jurisdição exige ORDEM JUDICIAL, não bastando ordem administrativa.'
+      replace: 'determinação administrativa fundamentada',
+      tip: 'Reserva de jurisdição: somente autoridade JUDICIAL pode determinar a medida.'
     },
     {
-      priority: 2,
-      trapType: 'Autoridade trocada',
-      regex: /\bdecis[ãa]o judicial\b/i,
-      replace: 'decisão administrativa',
-      tip: 'O texto exige decisão judicial, não meramente administrativa.'
-    },
-    {
-      priority: 2,
-      trapType: 'Marco temporal trocado',
+      priority: 3,
+      trapType: 'Marco processual trocado',
       regex: /\btr[âa]nsito em julgado\b/i,
-      replace: 'decisão de primeira instância',
-      tip: 'O texto legal exige expressamente o TRÂNSITO EM JULGADO.'
+      replace: 'decisão proferida por órgão colegiado de segundo grau',
+      tip: 'A letra da norma exige o TRÂNSITO EM JULGADO.'
     },
     {
-      priority: 2,
-      trapType: 'Exceção invertida',
-      regex: /\bindependentemente de autoriza[çc][ãa]o\b/i,
-      replace: 'mediante prévia autorização',
-      tip: 'Pegadinha clássica: o dispositivo dispensa autorização prévia.'
-    },
-    {
-      priority: 2,
-      trapType: 'Exceção invertida',
-      regex: /\bindepende(?:m)? de autoriza[çc][ãa]o\b/i,
-      replace: 'depende de prévia autorização',
-      tip: 'O texto legal afirma que INDEPENDE de autorização.'
-    },
-    {
-      priority: 2,
-      trapType: 'Exceção invertida',
-      regex: /\bunilateralmente\b/i,
-      replace: 'bilateralmente',
-      tip: 'Atenção ao advérbio: o texto legal fala em alteração unilateral.'
-    },
-    {
-      priority: 2,
+      priority: 3,
       trapType: 'Competência trocada',
       regex: /\bprivativamente\b/i,
       replace: 'concorrentemente',
-      tip: 'Competência privativa ≠ competência concorrente.'
-    },
-    {
-      priority: 2,
-      trapType: 'Natureza alterada',
-      regex: /\bgratuitamente\b/i,
-      replace: 'mediante pagamento de taxa',
-      tip: 'O dispositivo garante a gratuidade.'
-    },
-    {
-      priority: 2,
-      trapType: 'Natureza alterada',
-      regex: /\bimprescrit[íi]ve(?:l|is)\b/i,
-      replace: 'prescritível',
-      tip: 'Inversão direta de regime jurídico: o dispositivo prevê imprescritibilidade.'
-    },
-    {
-      priority: 2,
-      trapType: 'Natureza alterada',
-      regex: /\binafian[çc][áa]ve(?:l|is)\b/i,
-      replace: 'afiançável',
-      tip: 'Inversão direta: o dispositivo estabelece inafiançabilidade.'
-    },
-    {
-      priority: 2,
-      trapType: 'Responsabilidade alterada',
-      regex: /\bnos casos de dolo ou culpa\b/i,
-      replace: 'independentemente de dolo ou culpa',
-      tip: 'O texto legal exige a comprovação de dolo ou culpa (responsabilidade subjetiva).'
-    },
-    {
-      priority: 2,
-      trapType: 'Garantia omitida',
-      regex: /\bampla defesa\b/i,
-      replace: 'dispensada a ampla defesa',
-      tip: 'A lei assegura expressamente a ampla defesa.'
-    },
-    {
-      priority: 2,
-      trapType: 'Exceção invertida',
-      regex: /\bsem preju[íi]zo\b/i,
-      replace: 'com prejuízo',
-      tip: 'Inversão da expressão "sem prejuízo" para "com prejuízo".'
-    },
-    {
-      priority: 2,
-      trapType: 'Restrição alterada',
-      regex: /\bressalvadas as hip[óo]teses\b/i,
-      replace: 'vedadas quaisquer hipóteses',
-      tip: 'A banca eliminou a ressalva expressamente prevista no dispositivo.'
-    },
-    {
-      priority: 2,
-      trapType: 'Restrição alterada',
-      regex: /\bressalvados os casos\b/i,
-      replace: 'sem exceção de quaisquer casos',
-      tip: 'A banca transformou uma regra com ressalvas em regra absoluta.'
-    },
-    {
-      priority: 2,
-      trapType: 'Restrição alterada',
-      regex: /\bressalvados os atos\b/i,
-      replace: 'inclusive quanto aos atos',
-      tip: 'A banca inverteu a ressalva prevista no final do dispositivo.'
-    },
-
-    // === PRIORIDADE 3: Deônticos (Vedado / Obrigatório / Deverá / Poderá) ===
-    {
-      priority: 3,
-      trapType: 'Deôntico invertido',
-      regex: /\b[ée] vedad([oa])\b/i,
-      replace: (m, g) => `é permitid${g}`,
-      tip: 'Inversão clássica de lei seca: onde a lei VEDA, a questão diz que PERMITE.'
+      tip: 'Competência privativa (Art. 22 — delegável por LC) ≠ concorrente (Art. 24).'
     },
     {
       priority: 3,
-      trapType: 'Deôntico invertido',
-      regex: /\bs[ãa]o vedad([oa])s\b/i,
-      replace: (m, g) => `são permitid${g}s`,
-      tip: 'Inversão de vedação para permissão.'
+      trapType: 'Princípio da legalidade violado',
+      regex: /\bsen[ãa]o em virtude de lei\b/i,
+      replace: 'senão em virtude de lei ou de decreto autônomo',
+      tip: 'Art. 5º, II CF: apenas LEI em sentido amplo obriga a fazer ou deixar de fazer algo.'
     },
     {
       priority: 3,
-      trapType: 'Deôntico invertido',
-      regex: /\b[ée] proibid([oa])\b/i,
-      replace: (m, g) => `é permitid${g}`,
-      tip: 'Inversão clássica: o dispositivo proíbe a conduta.'
+      trapType: 'Requisito administrativo invertido',
+      regex: /\bindepende(?:m)? de autoriza[çc][ãa]o\b/i,
+      replace: 'depende de prévia autorização do órgão estatal competente',
+      tip: 'A norma dispensa expressamente autorização estatal prévia!'
     },
     {
       priority: 3,
-      trapType: 'Deôntico invertido',
-      regex: /\b[ée] obrigat[óo]ri([oa])\b/i,
-      replace: (m, g) => `é facultativ${g}`,
-      tip: 'Obrigatório ≠ Facultativo — troca muito frequente em provas de Certo/Errado.'
+      trapType: 'Exigência de sigilo/publicidade invertida',
+      regex: /\bvedado o anonimato\b/i,
+      replace: 'assegurado o anonimato para proteção da fonte',
+      tip: 'Art. 5º, IV CF: manifestação do pensamento é livre, sendo VEDADO o anonimato (o sigilo da fonte no inciso XIV é outra garantia!).'
     },
     {
       priority: 3,
-      trapType: 'Deôntico invertido',
-      regex: /\b[ée] facultativ([oa])\b/i,
-      replace: (m, g) => `é obrigatóri${g}`,
-      tip: 'Facultativo ≠ Obrigatório — atenção ao verbo/adjetivo deôntico.'
+      trapType: 'Prorrogação alterada',
+      regex: /\bprorrog[áa]vel(?:,\s*nos termos[^,]+,)?\s*uma(?:\s+[úu]nica)?\s+vez\b/i,
+      replace: 'prorrogável sucessivas vezes por interesse da Administração',
+      tip: 'A prorrogação é limitada a UMA ÚNICA VEZ na letra da lei.'
     },
     {
       priority: 3,
-      trapType: 'Deôntico invertido',
-      regex: /\bn[ãa]o poder[ãa]o\b/i,
-      replace: 'poderão livremente',
-      tip: 'A questão retirou a proibição ("não poderão") prevista no texto legal.'
+      trapType: 'Limite de testemunhas alterado',
+      regex: /\bm[áa]ximo de duas para cada parte\b/i,
+      replace: 'máximo de três para cada parte',
+      tip: 'Sumaríssimo = 2 testemunhas | Ordinário = 3 | Inquérito falta grave = 6!'
     },
     {
       priority: 3,
-      trapType: 'Deôntico invertido',
-      regex: /\bn[ãa]o poder[áa]\b/i,
-      replace: 'poderá',
-      tip: 'A questão suprimiu o "não", transformando uma vedação em permissão.'
-    },
-    {
-      priority: 3,
-      trapType: 'Deôntico invertido',
-      regex: /\bpower_unused\b/,
-      replace: ''
-    },
-    {
-      priority: 3,
-      trapType: 'Deôntico invertido',
-      regex: /\bpodendo ser\b/i,
-      replace: 'devendo obrigatoriamente ser',
-      tip: 'A banca transformou uma faculdade ("podendo ser") em obrigação.'
-    },
-    {
-      priority: 3,
-      trapType: 'Deôntico invertido',
-      regex: /\bpoder[áa]\b/i,
-      replace: 'não poderá',
-      tip: 'Inversão de permissão ("poderá") para proibição ("não poderá").'
-    },
-    {
-      priority: 3,
-      trapType: 'Deôntico invertido',
-      regex: /\bdever[áa]\b/i,
-      replace: 'não precisará',
-      tip: 'A lei estabelece um dever ("deverá"), não uma dispensa.'
-    },
-    {
-      priority: 3,
-      trapType: 'Deôntico invertido',
-      regex: /\bdever[ãa]o\b/i,
-      replace: 'não precisarão',
-      tip: 'A lei estabelece um dever ("deverão"), não uma faculdade.'
-    },
-    {
-      priority: 3,
-      trapType: 'Restrição invertida',
-      regex: /\bsomente\b/i,
-      replace: 'preferencialmente, mas não exclusivamente',
-      tip: 'A banca flexibilizou uma restrição exclusiva ("somente") prevista na lei.'
-    },
-    {
-      priority: 3,
-      trapType: 'Restrição invertida',
-      regex: /\bapenas\b/i,
-      replace: 'preferencialmente',
-      tip: 'O texto legal é restritivo ("apenas").'
-    },
-    {
-      priority: 3,
-      trapType: 'Restrição invertida',
-      regex: /\bexclusivamente\b/i,
-      replace: 'preferencialmente',
-      tip: 'Exclusivamente ≠ preferencialmente.'
-    },
-    {
-      priority: 3,
-      trapType: 'Momento trocado',
-      regex: /\bpr[ée]vi([oa])\b/i,
-      replace: 'posterior',
-      tip: 'Troca de momento: o dispositivo exige caráter PRÉVIO, não posterior.'
-    },
-    {
-      priority: 3,
-      trapType: 'Momento trocado',
-      regex: /\bposterior\b/i,
-      replace: 'prévio',
-      tip: 'Troca de momento: o texto legal fala em caráter posterior.'
-    },
-    {
-      priority: 3,
-      trapType: 'Termo alterado',
-      regex: /\befetivo desempenho\b/i,
-      replace: 'ato formal de nomeação',
-      tip: 'Exercício é o EFETIVO DESEMPENHO das atribuições do cargo — não confunda com nomeação ou posse!'
-    },
-
-    // === PRIORIDADE 4: Inversão de Negação (Fallback Inteligente) ===
-    {
-      priority: 4,
-      trapType: 'Negação invertida',
-      regex: /\bn[ãa]o ser[áa]\b/i,
-      replace: 'será',
-      tip: 'A questão eliminou o "não", invertendo totalmente o sentido da norma.'
-    },
-    {
-      priority: 4,
-      trapType: 'Negação invertida',
-      regex: /\bn[ãa]o ser[ãa]o\b/i,
-      replace: 'serão',
-      tip: 'A questão eliminou o "não", invertendo o sentido da norma.'
-    },
-    {
-      priority: 4,
-      trapType: 'Negação invertida',
-      regex: /\bn[ãa]o se aplica\b/i,
-      replace: 'aplica-se integralmente',
-      tip: 'O dispositivo expressamente afasta a aplicação ("não se aplica").'
-    },
-    {
-      priority: 4,
-      trapType: 'Negação invertida',
-      regex: /\bn[ãa]o pode\b/i,
-      replace: 'pode livremente',
-      tip: 'A questão suprimiu a vedação prevista no texto legal.'
-    },
-    {
-      priority: 4,
-      trapType: 'Negação invertida',
-      regex: /\bser[áa]\b/i,
-      replace: 'não será',
-      tip: 'Inversão direta pela inclusão de "não" — releia a literalidade do dispositivo.'
-    },
-    {
-      priority: 4,
-      trapType: 'Negação invertida',
-      regex: /\bser[ãa]o\b/i,
-      replace: 'não serão',
-      tip: 'Inversão direta pela inclusão de "não" — releia a literalidade do dispositivo.'
-    },
-    {
-      priority: 4,
-      trapType: 'Negação invertida',
-      regex: /\bficar[áa]\b/i,
-      replace: 'não ficará',
-      tip: 'Inversão direta pela inclusão de "não".'
-    },
-    {
-      priority: 4,
-      trapType: 'Negação invertida',
-      regex: /\b[ée] assegurad([oa])\b/i,
-      replace: (m, g) => `não é assegurad${g}`,
-      tip: 'A banca negou um direito expressamente assegurado na lei.'
-    },
-    {
-      priority: 4,
-      trapType: 'Negação invertida',
-      regex: /\bconstitui\b/i,
-      replace: 'não constitui',
-      tip: 'Inversão direta pela inserção da negativa "não".'
+      trapType: 'Competência de julgamento trocada',
+      regex: /\bJusti[çc]a do Trabalho [ée] competente\b/i,
+      replace: 'Justiça Comum Estadual é competente',
+      tip: 'Atenção às Súmulas Vinculantes 22, 23 e 53: competência da JUSTIÇA DO TRABALHO!'
     }
-  ].filter(r => r.replace !== '');
+  ];
 
   /**
-   * Tenta aplicar a melhor pegadinha jurídica possível em um dispositivo.
-   * Retorna null se nenhuma regra se encaixar com qualidade.
+   * Aplica APENAS pegadinhas cirúrgicas de Nível Superior FCC.
+   * Retorna null se não houver pegadinha sofisticada aplicável (nunca gera "não será" óbvio!).
    */
   function createTrapMutation(body) {
-    // Agrupa por prioridade e testa da prioridade 1 (mais específica) até 4
-    for (let prio = 1; prio <= 4; prio++) {
-      const candidates = TRAP_RULES.filter(r => r.priority === prio);
+    for (let prio = 1; prio <= 3; prio++) {
+      const candidates = FCC_TRAP_RULES.filter(r => r.priority === prio);
       const matches = [];
-
       for (const rule of candidates) {
         const m = body.match(rule.regex);
-        if (m) {
-          matches.push({ rule, match: m });
-        }
+        if (m) matches.push({ rule, match: m });
       }
-
       if (matches.length > 0) {
-        // Escolhe aleatoriamente entre os melhores matches da mesma prioridade para variedade
         const chosen = matches[Math.floor(Math.random() * matches.length)];
         const originalText = chosen.match[0];
-        let replacementText;
-        if (typeof chosen.rule.replace === 'function') {
-          replacementText = chosen.rule.replace(...chosen.match);
-        } else {
-          replacementText = chosen.rule.replace;
-        }
+        let replacementText = typeof chosen.rule.replace === 'function'
+          ? chosen.rule.replace(...chosen.match)
+          : chosen.rule.replace;
         replacementText = preserveCase(originalText, replacementText);
-
         const mutatedStatement = body.replace(chosen.rule.regex, replacementText);
         if (mutatedStatement !== body) {
           return {
@@ -789,11 +750,6 @@
     return null;
   }
 
-  /**
-   * Gera um conjunto balanceado de questões de Certo/Errado a partir de texto colado.
-   * @param {string} rawText
-   * @param {Object} options { lawName, metaId, trapRatio (0.5 | 0.7 | 1.0) }
-   */
   function generateQuestionsFromText(rawText, options) {
     const opts = options || {};
     const lawName = (opts.lawName || 'Lei Personalizada').trim();
@@ -801,12 +757,11 @@
     const sourceType = (opts.sourceType || 'Lei Seca').trim();
     const sourceUrl = (opts.sourceUrl || '').trim();
     const metaId = opts.metaId || `custom-${Date.now()}`;
-    const trapRatio = typeof opts.trapRatio === 'number' ? opts.trapRatio : 0.55;
+    const trapRatio = typeof opts.trapRatio === 'number' ? opts.trapRatio : 0.6;
 
     const provisions = parseLegalProvisions(rawText);
     if (provisions.length === 0) return [];
 
-    // Embaralha índices para decidir quais viram ERRADO (pegadinha) e quais ficam CERTO (literal)
     const indices = provisions.map((_, i) => i);
     for (let i = indices.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
@@ -817,21 +772,17 @@
     const trapSet = new Set(indices.slice(0, targetTraps));
     const stamp = Date.now().toString(36);
 
-    const questions = provisions.map((prov, idx) => {
-      const wantTrap = trapSet.has(idx);
-      if (wantTrap) {
+    return provisions.map((prov, idx) => {
+      if (trapSet.has(idx)) {
         const mutated = createTrapMutation(prov.body);
         if (mutated) {
           return {
             id: `gen-${stamp}-${idx}`,
-            metaId,
-            law: lawName,
-            discipline,
-            sourceType,
-            sourceUrl,
+            metaId, law: lawName, discipline, sourceType, sourceUrl,
             articleRef: prov.articleRef,
             statement: mutated.statement,
             answer: false,
+            level: 'Nível Superior FCC',
             trapType: mutated.trapType,
             wrongSnippet: mutated.wrongSnippet,
             correctSnippet: mutated.correctSnippet,
@@ -841,33 +792,23 @@
           };
         }
       }
-
-      // Questão CERTA (literalidade exata do artigo)
       return {
         id: `gen-${stamp}-${idx}`,
-        metaId,
-        law: lawName,
-        discipline,
-        sourceType,
-        sourceUrl,
+        metaId, law: lawName, discipline, sourceType, sourceUrl,
         articleRef: prov.articleRef,
         statement: prov.body,
         answer: true,
-        trapType: 'Literalidade correta',
+        level: 'Nível Superior FCC',
+        trapType: 'Literalidade fiel (Nível Superior)',
         wrongSnippet: '',
         correctSnippet: '',
         literalText: prov.literalText,
-        tip: 'Assertiva fiel à letra da lei/jurisprudência colada da fonte oficial.',
+        tip: 'Assertiva fiel à letra oficial. Na FCC nível superior, confira sempre prazos, exceções e institutos irmãos antes de marcar Certo.',
         isGenerated: true
       };
     });
-
-    return questions;
   }
 
-  /**
-   * Prévia rápida (sem gerar IDs definitivos) para mostrar ao vivo enquanto o usuário cola o texto.
-   */
   function analyzeLegalText(rawText) {
     const provisions = parseLegalProvisions(rawText);
     let trappableCount = 0;
@@ -882,30 +823,26 @@
   }
 
   /**
-   * Expande o banco de questões de um conjunto de dispositivos oficiais criando
-   * variações extras de Certo/Errado exclusivamente a partir do literalText oficial.
-   * Nunca inventa conteúdo fora do texto literal da lei/súmula.
+   * Expande o banco APENAS com variações cirúrgicas de Nível Superior FCC
+   * sobre a literalidade oficial já existente (zero inversões óbvias!).
    */
   function expandBankVariants(baseQuestions, targetMetaId, labelLaw) {
     const extras = [];
     const seenStmts = new Set(baseQuestions.map(q => (q.statement || '').toLowerCase().trim()));
 
     baseQuestions.forEach((q, idx) => {
-      if (!q.literalText || q.literalText.length < 35) return;
-      // Remove prefixo "Art. X -" / "CF/88, Art. X -" para obter a frase limpa
+      if (!q.literalText || q.literalText.length < 40) return;
       const cleanBody = q.literalText
         .replace(/^[^.:—-]+(?:Art\.?|Súmula|OJ|SV|Tema|Lei|CF\/88|CLT|CPC|CC|LINDB|Resolu[çc][ãa]o)[^.:—-]*[.:—-]\s*/i, '')
         .trim();
-      if (cleanBody.length < 32) return;
+      if (cleanBody.length < 38) return;
 
-      // Se a original era CERTO, gera uma pegadinha (ERRADO) sobre a mesma literalidade oficial
-      // Se a original era ERRADO, gera a versão fiel (CERTO) da literalidade oficial
       if (q.answer === true) {
         const mutated = createTrapMutation(ensureSentence(cleanBody));
         if (mutated && !seenStmts.has(mutated.statement.toLowerCase().trim())) {
           seenStmts.add(mutated.statement.toLowerCase().trim());
           extras.push({
-            id: `var-e-${q.id}-${idx}`,
+            id: `fcc-e-${q.id}-${idx}`,
             metaId: targetMetaId || q.metaId,
             law: labelLaw || q.law,
             block: q.block,
@@ -915,7 +852,8 @@
             articleRef: q.articleRef,
             statement: mutated.statement,
             answer: false,
-            trapType: `${mutated.trapType} (Variação)`,
+            level: 'Nível Superior FCC',
+            trapType: mutated.trapType,
             wrongSnippet: mutated.wrongSnippet,
             correctSnippet: mutated.correctSnippet,
             literalText: q.literalText,
@@ -928,7 +866,7 @@
         if (!seenStmts.has(literalStmt.toLowerCase().trim())) {
           seenStmts.add(literalStmt.toLowerCase().trim());
           extras.push({
-            id: `var-c-${q.id}-${idx}`,
+            id: `fcc-c-${q.id}-${idx}`,
             metaId: targetMetaId || q.metaId,
             law: labelLaw || q.law,
             block: q.block,
@@ -938,11 +876,12 @@
             articleRef: q.articleRef,
             statement: literalStmt,
             answer: true,
-            trapType: 'Literalidade correta (Variação)',
+            level: 'Nível Superior FCC',
+            trapType: 'Literalidade fiel (Nível Superior)',
             wrongSnippet: '',
             correctSnippet: q.correctSnippet || '',
             literalText: q.literalText,
-            tip: q.tip || 'Assertiva fiel à letra oficial do dispositivo.',
+            tip: q.tip || 'Assertiva rigorosamente fiel ao texto oficial vigente.',
             isGenerated: true
           });
         }

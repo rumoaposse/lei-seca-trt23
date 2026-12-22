@@ -2,7 +2,7 @@
    Lei Seca Flash — Service Worker (PWA 100% Offline)
    ========================================================================== */
 
-const CACHE_NAME = 'lei-seca-trt23-v3';
+const CACHE_NAME = 'lei-seca-trt23-v4';
 const ASSETS = [
   './',
   './index.html',
@@ -12,8 +12,10 @@ const ASSETS = [
   './js/bank-bloco1.js',
   './js/bank-blocos2a5.js',
   './js/bank-blocos6a10.js',
+  './js/bank-fcc-hard.js',
   './js/generator.js',
   './js/storage.js',
+  './js/cloud-sync.js',
   './js/app.js',
   './data/updates.json',
   './manifest.webmanifest',

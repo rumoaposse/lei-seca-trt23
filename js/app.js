@@ -12,14 +12,17 @@
     BANK_BLOCO1 = [],
     BANK_BLOCOS2A5 = [],
     BANK_BLOCOS6A10 = [],
+    BANK_FCC_HARD = [],
     OFFICIAL_URLS = {},
     EXAM_DATE_ISO = '2027-05-16',
     Generator,
-    Storage
+    Storage,
+    CloudSync
   } = global.LeiSeca;
 
   const BUILTIN_METAS = PLAN_140_METAS;
-  const BUILTIN_BASE_QUESTIONS = [...BANK_BLOCO1, ...BANK_BLOCOS2A5, ...BANK_BLOCOS6A10];
+  // Prioriza o pacote FCC Nível Superior no topo do banco oficial
+  const BUILTIN_BASE_QUESTIONS = [...BANK_FCC_HARD, ...BANK_BLOCO1, ...BANK_BLOCOS2A5, ...BANK_BLOCOS6A10];
 
   const SAMPLE_TEC_TEXT = `Súmula nº 366 do TST. Não serão descontadas nem computadas como jornada extraordinária as variações de horário do registro de ponto não excedentes de cinco minutos, observado o limite máximo de dez minutos diários. Se ultrapassado esse limite, será considerada como extra a totalidade do tempo que exceder a jornada normal.
 
@@ -72,15 +75,18 @@ Art. 775. Os prazos estabelecidos neste Título serão contados em dias úteis, 
   const appState = {
     data: null,
     radar: FALLBACK_RADAR,
-    expandedVariantCache: null, // cache das variações literais oficiais
+    expandedVariantCache: null,
     activeTab: 'metas',
-    metaFilter: 'block-1',      // abre direto no Bloco 1 (Constitucional) que o usuário está lendo agora!
+    metaFilter: 'block-1',
     cargoFilter: 'all',
     searchQuery: '',
     reviewSubtab: 'errors',
     lastAutoMatch: null,
     session: null,
-    toastTimer: null
+    toastTimer: null,
+    syncPushTimer: null,
+    syncStatus: 'idle', // 'idle' | 'syncing' | 'synced' | 'error'
+    lastSyncAt: null
   };
 
   const $ = (id) => document.getElementById(id);
@@ -158,6 +164,98 @@ Art. 775. Os prazos estabelecidos neste Título serão contados em dias úteis, 
 
   async function persist() {
     await Storage.saveState(appState.data);
+    scheduleCloudPush();
+  }
+
+  /* ---------- Cloud Sync (GitHub Gist Privado PC ↔ iPhone) ---------- */
+  function renderCloudSyncUI() {
+    const pill = $('cloudSyncPill');
+    const configured = CloudSync && CloudSync.isConfigured();
+
+    pill.classList.remove('connected', 'syncing', 'error');
+    if (!configured) {
+      pill.textContent = '☁️ Conectar';
+    } else if (appState.syncStatus === 'syncing') {
+      pill.classList.add('syncing');
+      pill.textContent = '☁️ Sincr...';
+    } else if (appState.syncStatus === 'error') {
+      pill.classList.add('error');
+      pill.textContent = '☁️ Offline';
+    } else {
+      pill.classList.add('connected');
+      pill.textContent = '☁️ Nuvem';
+    }
+
+    const badge = $('syncStatusBadge');
+    const discBox = $('syncDisconnectedBox');
+    const connBox = $('syncConnectedBox');
+    if (!badge || !discBox || !connBox) return;
+
+    if (configured) {
+      badge.textContent = appState.syncStatus === 'syncing' ? 'Sincronizando...' : 'Conectado ✓';
+      badge.className = 'badge badge-law';
+      discBox.classList.add('hidden');
+      connBox.classList.remove('hidden');
+      if (appState.lastSyncAt) {
+        const hora = new Date(appState.lastSyncAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+        $('syncConnectedInfo').textContent = `✅ Nuvem privada ativa! Última sincronização às ${hora}. Seu progresso acompanha PC e iPhone automaticamente.`;
+      }
+    } else {
+      badge.textContent = 'Desconectado';
+      badge.className = 'badge badge-articles';
+      discBox.classList.remove('hidden');
+      connBox.classList.add('hidden');
+    }
+  }
+
+  function scheduleCloudPush() {
+    if (!CloudSync || !CloudSync.isConfigured()) return;
+    if (appState.syncPushTimer) clearTimeout(appState.syncPushTimer);
+    appState.syncPushTimer = setTimeout(async () => {
+      try {
+        appState.syncStatus = 'syncing';
+        renderCloudSyncUI();
+        await CloudSync.pushState(appState.data);
+        appState.syncStatus = 'synced';
+        appState.lastSyncAt = Date.now();
+      } catch (_) {
+        appState.syncStatus = 'error';
+      }
+      renderCloudSyncUI();
+    }, 1400);
+  }
+
+  async function runCloudSync(showFeedback) {
+    if (!CloudSync || !CloudSync.isConfigured()) return false;
+    try {
+      appState.syncStatus = 'syncing';
+      renderCloudSyncUI();
+      const res = await CloudSync.syncNow(appState.data);
+      if (res && res.synced && res.state) {
+        appState.data = res.state;
+        appState.expandedVariantCache = null;
+        await Storage.saveState(appState.data);
+        appState.syncStatus = 'synced';
+        appState.lastSyncAt = res.syncedAt || Date.now();
+        applyTheme();
+        renderHeaderIndicators();
+        if (appState.activeTab === 'metas') renderMetas();
+        if (appState.activeTab === 'review') renderReview();
+        if (showFeedback) showToast('☁️ Tudo sincronizado entre PC e celular!');
+      }
+      renderCloudSyncUI();
+      return true;
+    } catch (err) {
+      appState.syncStatus = 'error';
+      renderCloudSyncUI();
+      if (showFeedback) {
+        const msg = err && err.status === 401
+          ? 'Chave do GitHub inválida ou sem permissão "gist". Gere uma nova chave.'
+          : 'Sem conexão com a nuvem agora (seus dados continuam salvos no aparelho).';
+        showToast(msg);
+      }
+      return false;
+    }
   }
 
   function applySessionLimit(pool) {
@@ -592,9 +690,12 @@ Art. 775. Os prazos estabelecidos neste Título serão contados em dias úteis, 
     $('qArticleBadge').textContent = hideArt ? 'Referência oculta (Simulado)' : (q.articleRef || 'Dispositivo');
 
     const stBadge = $('qSourceTypeBadge');
-    if (q.sourceType) {
+    if (q.level === 'Nível Superior FCC') {
+      stBadge.textContent = `FCC Nível Superior • ${q.sourceType || 'Lei Seca'}`;
+      stBadge.className = 'badge badge-fcc';
+    } else if (q.sourceType) {
       stBadge.textContent = q.sourceType;
-      stBadge.classList.remove('hidden');
+      stBadge.className = 'badge badge-custom';
     } else {
       stBadge.classList.add('hidden');
     }
@@ -1237,6 +1338,49 @@ Art. 775. Os prazos estabelecidos neste Título serão contados em dias úteis, 
     $('themeToggleBtn').addEventListener('click', toggleTheme);
     $('settingsThemeBtn').addEventListener('click', toggleTheme);
 
+    // Cloud Sync UI events
+    $('cloudSyncPill').addEventListener('click', () => {
+      if (CloudSync && CloudSync.isConfigured()) {
+        runCloudSync(true);
+      } else {
+        appState.reviewSubtab = 'settings';
+        switchTab('review');
+        showToast('Cole sua chave do GitHub abaixo para sincronizar PC ↔ iPhone!');
+      }
+    });
+
+    $('connectCloudSyncBtn').addEventListener('click', async () => {
+      const token = $('syncTokenInput').value.trim();
+      if (!token) {
+        showToast('Cole a chave gerada no GitHub (começa com ghp_ ou github_pat_).');
+        return;
+      }
+      CloudSync.setToken(token);
+      $('syncTokenInput').value = '';
+      const ok = await runCloudSync(true);
+      if (!ok) {
+        CloudSync.disconnect();
+        renderCloudSyncUI();
+      }
+    });
+
+    $('manualSyncNowBtn').addEventListener('click', () => runCloudSync(true));
+    $('disconnectCloudSyncBtn').addEventListener('click', () => {
+      if (!global.confirm('Desconectar a sincronização neste aparelho? Seus dados locais serão mantidos.')) return;
+      CloudSync.disconnect();
+      appState.syncStatus = 'idle';
+      appState.lastSyncAt = null;
+      renderCloudSyncUI();
+      showToast('Sincronização desconectada neste aparelho.');
+    });
+
+    // Ao voltar para a aba (ex.: trocou do PC para o iPhone), puxa progresso automaticamente
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && CloudSync && CloudSync.isConfigured()) {
+        runCloudSync(false);
+      }
+    });
+
     $('trainReadMetasBtn').addEventListener('click', startTrainReadMetas);
     $('quickErrorsBtn').addEventListener('click', startErrorsSession);
 
@@ -1422,7 +1566,13 @@ Art. 775. Os prazos estabelecidos neste Título serão contados em dias úteis, 
     populateTargetMetaSelect();
     bindEvents();
     renderMetas();
+    renderCloudSyncUI();
     loadRadarData();
+
+    // Sincronização automática na abertura do app se já estiver pareado
+    if (CloudSync && CloudSync.isConfigured()) {
+      runCloudSync(false);
+    }
 
     const pending = await Storage.consumePendingCapture();
     if (pending && pending.text) {

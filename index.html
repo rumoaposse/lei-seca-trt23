@@ -23,6 +23,7 @@
         </div>
       </div>
       <div class="topbar-actions">
+        <button type="button" class="sync-pill" id="cloudSyncPill" title="Sincronização PC ↔ iPhone">☁️ Nuvem</button>
         <span class="streak-pill" id="streakPill" title="Dias seguidos estudando">🔥 0</span>
         <button type="button" class="icon-btn" id="openTabBtn" title="Abrir em aba cheia" style="display:none;">↗</button>
         <button type="button" class="icon-btn" id="themeToggleBtn" title="Alternar tema claro/noturno">🌙</button>
@@ -417,8 +418,50 @@
         </div>
 
         <div id="subtab-settings" class="hidden">
+          <div class="sync-card" id="cloudSyncCard">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+              <div>
+                <h3 class="card-title">☁️ Sincronização Automática PC ↔ iPhone</h3>
+                <p class="card-desc">Continue exatamente de onde parou entre PC e celular usando um Gist secreto na sua conta GitHub (100% privado e grátis).</p>
+              </div>
+              <span class="badge badge-articles" id="syncStatusBadge">Desconectado</span>
+            </div>
+
+            <div id="syncDisconnectedBox" style="display:flex; flex-direction:column; gap:10px;">
+              <div style="font-size:12.5px; color:var(--text-secondary); line-height:1.5;">
+                <strong>Como parear em 30 segundos (faz só 1 vez no PC e 1 vez no iPhone):</strong><br>
+                1. Toque no botão abaixo (já abre o GitHub com apenas a permissão <code>gist</code> marcada) e clique em <strong>Generate token</strong>.<br>
+                2. Copie a chave gerada (<code>ghp_...</code>) e cole aqui embaixo — a mesma chave no PC e no iPhone!
+              </div>
+              <a class="btn btn-secondary btn-sm" id="createGithubTokenLink" href="https://github.com/settings/tokens/new?scopes=gist&description=Lei%20Seca%20TRT23%20Sync" target="_blank" rel="noopener noreferrer">
+                🔑 1. Gerar Chave Privada no GitHub (só gist) ↗
+              </a>
+              <div class="field">
+                <label for="syncTokenInput">2. Cole sua chave de sincronização (fica salva só neste aparelho)</label>
+                <input type="password" id="syncTokenInput" class="input" placeholder="ghp_xxxxxxxxxxxxxxxxxxxx" autocomplete="off">
+              </div>
+              <button type="button" class="btn btn-primary btn-sm" id="connectCloudSyncBtn">
+                ☁️ Conectar e Sincronizar Agora
+              </button>
+            </div>
+
+            <div id="syncConnectedBox" class="hidden" style="display:flex; flex-direction:column; gap:8px;">
+              <div style="font-size:12.5px; color:var(--text-secondary);" id="syncConnectedInfo">
+                ✅ Conectado na sua nuvem privada do GitHub. Suas metas (1ª L./REV.), erros e acertos sincronizam automaticamente!
+              </div>
+              <div class="toolbar-row">
+                <button type="button" class="btn btn-primary btn-sm" style="flex:1;" id="manualSyncNowBtn">
+                  🔄 Sincronizar Agora
+                </button>
+                <button type="button" class="btn btn-danger-outline btn-sm" id="disconnectCloudSyncBtn">
+                  Desconectar
+                </button>
+              </div>
+            </div>
+          </div>
+
           <div class="card">
-            <h3 class="card-title">Preferências & Sincronização (Celular ↔ PC)</h3>
+            <h3 class="card-title">Preferências & Backup Manual</h3>
             <div class="setting-row">
               <div>
                 <strong>Modo Noturno</strong>
@@ -499,8 +542,10 @@
   <script defer src="js/bank-bloco1.js"></script>
   <script defer src="js/bank-blocos2a5.js"></script>
   <script defer src="js/bank-blocos6a10.js"></script>
+  <script defer src="js/bank-fcc-hard.js"></script>
   <script defer src="js/generator.js"></script>
   <script defer src="js/storage.js"></script>
+  <script defer src="js/cloud-sync.js"></script>
   <script defer src="js/app.js"></script>
 </body>
 </html>
