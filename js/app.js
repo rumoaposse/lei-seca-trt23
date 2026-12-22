@@ -13,6 +13,8 @@
     BANK_BLOCOS2A5 = [],
     BANK_BLOCOS6A10 = [],
     BANK_FCC_HARD = [],
+    TEC_PRIORITY_METAS = [],
+    TEC_PRIORITY_QUESTIONS = [],
     OFFICIAL_URLS = {},
     EXAM_DATE_ISO = '2027-05-16',
     Generator,
@@ -21,8 +23,8 @@
   } = global.LeiSeca;
 
   const BUILTIN_METAS = PLAN_140_METAS;
-  // Prioriza o pacote FCC Nível Superior no topo do banco oficial
-  const BUILTIN_BASE_QUESTIONS = [...BANK_FCC_HARD, ...BANK_BLOCO1, ...BANK_BLOCOS2A5, ...BANK_BLOCOS6A10];
+  // Prioriza o pacote FCC Nível Superior e os 6 assuntos prioritários do TEC
+  const BUILTIN_BASE_QUESTIONS = [...TEC_PRIORITY_QUESTIONS, ...BANK_FCC_HARD, ...BANK_BLOCO1, ...BANK_BLOCOS2A5, ...BANK_BLOCOS6A10];
 
   const SAMPLE_TEC_TEXT = `Súmula nº 366 do TST. Não serão descontadas nem computadas como jornada extraordinária as variações de horário do registro de ponto não excedentes de cinco minutos, observado o limite máximo de dez minutos diários. Se ultrapassado esse limite, será considerada como extra a totalidade do tempo que exceder a jornada normal.
 
@@ -143,7 +145,7 @@ Art. 775. Os prazos estabelecidos neste Título serão contados em dias úteis, 
   }
 
   function getAllMetas() {
-    return [...(appState.data.customMetas || []), ...BUILTIN_METAS];
+    return [...(appState.data.customMetas || []), ...TEC_PRIORITY_METAS, ...BUILTIN_METAS];
   }
 
   function getAllQuestions() {
@@ -449,10 +451,11 @@ Art. 775. Os prazos estabelecidos neste Título serão contados em dias úteis, 
 
       // Filtro por Bloco / Status
       const isRead = Boolean(appState.data.completedMetas[meta.id]);
-      if (appState.metaFilter === 'all') return true;
-      if (appState.metaFilter === 'custom') return !meta.isBuiltIn;
+      if (appState.metaFilter === 'all') return !meta.isTecPriority;
+      if (appState.metaFilter === 'custom') return !meta.isBuiltIn || Boolean(meta.isTecPriority);
       if (appState.metaFilter === 'read') return isRead;
       if (appState.metaFilter.startsWith('block-')) {
+        if (meta.isTecPriority) return false;
         const bNum = Number(appState.metaFilter.replace('block-', ''));
         return meta.block === bNum;
       }
@@ -494,9 +497,11 @@ Art. 775. Os prazos estabelecidos neste Título serão contados em dias úteis, 
       const card = document.createElement('article');
       card.className = `meta-card${isRead ? ' is-read' : ''}`;
 
-      const badgeHtml = meta.isBuiltIn
-        ? `<span class="badge badge-law">${escapeHtml(meta.code)} • ${escapeHtml(meta.blockShort)}</span>`
-        : `<span class="badge badge-custom">🎯 Erro TEC</span>`;
+      const badgeHtml = meta.isTecPriority
+        ? `<span class="badge badge-custom" style="background:var(--danger-soft); color:var(--danger);">🎯 ${escapeHtml(meta.code)} • Reforço TEC</span>`
+        : (meta.isBuiltIn
+          ? `<span class="badge badge-law">${escapeHtml(meta.code)} • ${escapeHtml(meta.blockShort)}</span>`
+          : `<span class="badge badge-custom">🎯 Erro TEC</span>`);
 
       const cargoBadge = meta.cargo
         ? `<span class="badge badge-articles">${escapeHtml(meta.cargo)}</span>`
@@ -671,6 +676,40 @@ Art. 775. Os prazos estabelecidos neste Título serão contados em dias úteis, 
       missedIds: s.missedQuestions.map(q => q.id),
       updatedAt: Date.now()
     };
+  }
+
+  function startTecPrioritySession() {
+    const tecIds = new Set(TEC_PRIORITY_METAS.map(m => m.id));
+    const pool = getAllQuestions().filter(q => tecIds.has(q.metaId));
+    if (pool.length === 0) {
+      showToast('Nenhum assunto prioritário encontrado.');
+      return;
+    }
+
+    const saved = appState.data.activeSession;
+    if (saved && saved.mode === 'tec-priority' && saved.index < saved.questionIds.length) {
+      if (restoreSavedSessionIfAny()) {
+        showToast(`▶️ Retomando Meus 6 Erros TEC (${appState.session.index + 1}/${appState.session.questions.length})!`);
+        switchTab('quiz');
+        return;
+      }
+    }
+
+    const pending = pool.filter(q => {
+      const st = appState.data.questionStats[q.id];
+      return !st || st.lastResult !== true;
+    });
+    const target = pending.length > 0 ? pending : pool;
+    if (pending.length === 0) {
+      showToast('🏆 Você já dominou os 6 assuntos do TEC! Iniciando revisão completa.');
+    }
+
+    startQuizSession({
+      title: 'Reforço TEC (6 Assuntos)',
+      mode: 'tec-priority',
+      metaId: null,
+      questions: applySessionLimit(shuffle(target))
+    });
   }
 
   function startTrainReadMetas() {
@@ -1532,6 +1571,7 @@ Art. 775. Os prazos estabelecidos neste Título serão contados em dias úteis, 
     }, 15000);
 
     $('trainReadMetasBtn').addEventListener('click', startTrainReadMetas);
+    $('trainTecPriorityBtn').addEventListener('click', startTecPrioritySession);
     $('quickErrorsBtn').addEventListener('click', startErrorsSession);
     $('resumeSessionBtn').addEventListener('click', () => {
       if (restoreSavedSessionIfAny()) {

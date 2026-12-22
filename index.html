@@ -7,8 +7,8 @@
   <meta name="description" content="Plano Diário de 140 Metas de Lei Seca, Súmulas e OJs — TRT 23ª Região (AJAJ + TJAA | Edital 01/2026 | FCC).">
   <title>Lei Seca TRT 23 — 140 Metas (AJAJ + TJAA)</title>
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="icon" type="image/png" href="icons/icon-48.png">
-  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="icon" type="image/png" href="icons/icon-48.png?v=2">
+  <link rel="apple-touch-icon" href="icons/icon-192.png?v=2">
   <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
@@ -16,7 +16,7 @@
     <!-- Topbar -->
     <header class="topbar">
       <div class="brand">
-        <img src="icons/icon-128.png" alt="Lei Seca TRT 23" class="brand-logo">
+        <img src="icons/icon-128.png?v=2" alt="Lei Seca TRT 23" class="brand-logo">
         <div class="brand-text">
           <h1 class="brand-title">Lei Seca TRT 23</h1>
           <span class="brand-sub" id="envBadge">140 Metas • AJAJ + TJAA • FCC</span>
@@ -68,6 +68,9 @@
           <div class="hero-actions">
             <button type="button" class="btn btn-hero-primary" id="trainReadMetasBtn">
               ⚡ Treinar só o que já li
+            </button>
+            <button type="button" class="btn btn-hero-secondary" id="trainTecPriorityBtn">
+              🎯 Meus 6 Erros TEC
             </button>
             <button type="button" class="btn btn-hero-secondary" id="quickErrorsBtn">
               🔁 Erros (<span id="heroErrorCount">0</span>)
@@ -554,6 +557,7 @@
   <script defer src="js/bank-blocos2a5.js"></script>
   <script defer src="js/bank-blocos6a10.js"></script>
   <script defer src="js/bank-fcc-hard.js"></script>
+  <script defer src="js/bank-tec-priority.js"></script>
   <script defer src="js/generator.js"></script>
   <script defer src="js/storage.js"></script>
   <script defer src="js/cloud-sync.js"></script>
