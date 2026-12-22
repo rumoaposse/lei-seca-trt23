@@ -1,0 +1,49 @@
+{
+  "lastCheckedAt": "2026-12-22T10:00:00-03:00",
+  "checkedBy": "Radar Oficial TRT 23 (Fontes .gov.br e .jus.br)",
+  "monitoredSources": [
+    { "id": "cf88", "name": "Constituição Federal (CF/88)", "category": "Legislação", "url": "https://www.planalto.gov.br/ccivil_03/constituicao/constituicao.htm", "status": "ok", "changed": false },
+    { "id": "clt", "name": "CLT — Decreto-Lei nº 5.452/1943", "category": "Legislação", "url": "https://www.planalto.gov.br/ccivil_03/decreto-lei/del5452.htm", "status": "ok", "changed": false },
+    { "id": "lei8112", "name": "Lei nº 8.112/1990 (Servidores Federais)", "category": "Legislação", "url": "https://www.planalto.gov.br/ccivil_03/leis/l8112cons.htm", "status": "ok", "changed": false },
+    { "id": "lei9784", "name": "Lei nº 9.784/1999 (Processo Administrativo)", "category": "Legislação", "url": "https://www.planalto.gov.br/ccivil_03/leis/l9784.htm", "status": "ok", "changed": false },
+    { "id": "lei14133", "name": "Lei nº 14.133/2021 (Nova Lei de Licitações)", "category": "Legislação", "url": "https://www.planalto.gov.br/ccivil_03/leis/l14133.htm", "status": "ok", "changed": false },
+    { "id": "lei8429", "name": "Lei nº 8.429/1992 (Improbidade Administrativa)", "category": "Legislação", "url": "https://www.planalto.gov.br/ccivil_03/leis/l8429.htm", "status": "ok", "changed": false },
+    { "id": "cpc", "name": "CPC/2015 — Lei nº 13.105/2015", "category": "Legislação", "url": "https://www.planalto.gov.br/ccivil_03/leis/l13105.htm", "status": "ok", "changed": false },
+    { "id": "cc", "name": "Código Civil — Lei nº 10.406/2002", "category": "Legislação", "url": "https://www.planalto.gov.br/ccivil_03/leis/2002/l10406compilada.htm", "status": "ok", "changed": false },
+    { "id": "tst-sumulas", "name": "TST — Súmulas, OJs e Precedentes", "category": "Jurisprudência", "url": "https://www.tst.jus.br/sumulas", "status": "ok", "changed": false },
+    { "id": "trt23-sumulas", "name": "TRT-23 (MT) — Súmulas Oficiais", "category": "Jurisprudência TRT-23", "url": "https://portal.trt23.jus.br/portal/jurisprudencia/sumulas", "status": "ok", "changed": false },
+    { "id": "trt23-teses", "name": "TRT-23 (MT) — Teses Jurídicas Prevalecentes", "category": "Jurisprudência TRT-23", "url": "https://portal.trt23.jus.br/portal/jurisprudencia/tese-prevalecente", "status": "ok", "changed": false },
+    { "id": "stf-sv", "name": "STF — Súmulas Vinculantes", "category": "Jurisprudência", "url": "https://portal.stf.jus.br/textos/verTexto.asp?servico=jurisprudenciaSumulaVinculante", "status": "ok", "changed": false },
+    { "id": "stj-sumulas", "name": "STJ — Súmulas Oficiais", "category": "Jurisprudência", "url": "https://scon.stj.jus.br/SCON/sumstj/", "status": "ok", "changed": false }
+  ],
+  "alerts": [
+    {
+      "date": "2023-10-04",
+      "type": "Legislação",
+      "sourceName": "CF/88 — EC nº 131/2023",
+      "summary": "Alterou o Art. 12, § 4º da CF/88 (Perda da nacionalidade agora exige pedido expresso, ressalvada apatridia). Já atualizada na Meta 4.",
+      "url": "https://www.planalto.gov.br/ccivil_03/constituicao/constituicao.htm#art12"
+    },
+    {
+      "date": "2023-03-20",
+      "type": "Jurisprudência",
+      "sourceName": "TST — Nova redação da OJ 394 da SDI-1 (IRR Tema 9)",
+      "summary": "A majoração do DSR pelas horas extras habituais PASSOU A REPERCUTIR em férias, 13º, aviso prévio e FGTS (sem bis in idem) para horas extras a partir de 20/03/2023. Já atualizada na trilha de Súmulas & OJs.",
+      "url": "https://www.tst.jus.br/sumulas"
+    },
+    {
+      "date": "2022-09-02",
+      "type": "Legislação",
+      "sourceName": "CLT — Lei nº 14.442/2022 (Teletrabalho)",
+      "summary": "Atualizou o Art. 75-B da CLT: o comparecimento habitual às dependências da empresa não descaracteriza o teletrabalho. Já atualizada na Meta 1 de Trabalho.",
+      "url": "https://www.planalto.gov.br/ccivil_03/decreto-lei/del5452.htm#art75b"
+    },
+    {
+      "date": "2022-05-17",
+      "type": "Legislação",
+      "sourceName": "CF/88 — EC nº 122/2022 (Idade Máxima Tribunais)",
+      "summary": "Elevou para menos de 70 anos a idade máxima para nomeação de Ministros do STF, STJ, TST e juízes dos TRTs (Arts. 101, 104, 111-A e 115). Já atualizada nas Metas 7 e 8.",
+      "url": "https://www.planalto.gov.br/ccivil_03/constituicao/constituicao.htm#art111a"
+    }
+  ]
+}

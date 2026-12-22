@@ -1,0 +1,260 @@
+/* ==========================================================================
+   Lei Seca TRT 23 (Edital nº 01/2026 | Cargos 01 AJAJ + 08 TJAA | Banca FCC)
+   Espelho EXATO das 140 Metas do Plano Diário (10 Blocos: Dia 001–120 + J01–J20)
+   100% ancorado em fontes oficiais (.gov.br e .jus.br)
+   ========================================================================== */
+
+(function (global) {
+  'use strict';
+
+  const U = {
+    cf: 'https://www.planalto.gov.br/ccivil_03/constituicao/constituicao.htm',
+    adi: 'https://www.planalto.gov.br/ccivil_03/leis/l9868.htm',
+    adpf: 'https://www.planalto.gov.br/ccivil_03/leis/l9882.htm',
+    clt: 'https://www.planalto.gov.br/ccivil_03/decreto-lei/del5452.htm',
+    fgts: 'https://www.planalto.gov.br/ccivil_03/leis/l8036consol.htm',
+    aviso: 'https://www.planalto.gov.br/ccivil_03/leis/l12506.htm',
+    terc: 'https://www.planalto.gov.br/ccivil_03/leis/l6019.htm',
+    greve: 'https://www.planalto.gov.br/ccivil_03/leis/l7783.htm',
+    igualdade: 'https://www.planalto.gov.br/ccivil_03/leis/l14611.htm',
+    l5584: 'https://www.planalto.gov.br/ccivil_03/leis/l5584.htm',
+    l11419: 'https://www.planalto.gov.br/ccivil_03/leis/l11419.htm',
+    csjt: 'https://www.csjt.jus.br/atos-normativos',
+    tstSum: 'https://www.tst.jus.br/sumulas',
+    tstJur: 'https://www.tst.jus.br/web/guest/jurisprudencia',
+    lindb: 'https://www.planalto.gov.br/ccivil_03/decreto-lei/del4657compilado.htm',
+    abuso: 'https://www.planalto.gov.br/ccivil_03/leis/l13869.htm',
+    l9784: 'https://www.planalto.gov.br/ccivil_03/leis/l9784.htm',
+    l8112: 'https://www.planalto.gov.br/ccivil_03/leis/l8112cons.htm',
+    l11416: 'https://www.planalto.gov.br/ccivil_03/leis/l11416.htm',
+    l14133: 'https://www.planalto.gov.br/ccivil_03/leis/l14133.htm',
+    lia: 'https://www.planalto.gov.br/ccivil_03/leis/l8429.htm',
+    l12846: 'https://www.planalto.gov.br/ccivil_03/leis/l12846.htm',
+    l8987: 'https://www.planalto.gov.br/ccivil_03/leis/l8987cons.htm',
+    ppp: 'https://www.planalto.gov.br/ccivil_03/leis/l11079.htm',
+    mrosc: 'https://www.planalto.gov.br/ccivil_03/leis/l13019.htm',
+    lai: 'https://www.planalto.gov.br/ccivil_03/leis/l12527.htm',
+    lgpd: 'https://www.planalto.gov.br/ccivil_03/leis/l13709.htm',
+    trt23: 'https://portal.trt23.jus.br/portal/jurisprudencia/sumulas',
+    trt23Ri: 'https://portal.trt23.jus.br/portal/regimento-interno',
+    cnj: 'https://atos.cnj.jus.br/',
+    lbi: 'https://www.planalto.gov.br/ccivil_03/leis/l13146.htm',
+    d6949: 'https://www.planalto.gov.br/ccivil_03/_ato2007-2010/2009/decreto/d6949.htm',
+    arq: 'https://www.planalto.gov.br/ccivil_03/leis/l8159.htm',
+    l4320: 'https://www.planalto.gov.br/ccivil_03/leis/l4320.htm',
+    lrf: 'https://www.planalto.gov.br/ccivil_03/leis/lcp/lcp101.htm',
+    cc: 'https://www.planalto.gov.br/ccivil_03/leis/2002/l10406compilada.htm',
+    cpc: 'https://www.planalto.gov.br/ccivil_03/leis/l13105.htm',
+    bemFam: 'https://www.planalto.gov.br/ccivil_03/leis/l8009.htm',
+    acp: 'https://www.planalto.gov.br/ccivil_03/leis/l7347orig.htm',
+    jec: 'https://www.planalto.gov.br/ccivil_03/leis/l9099.htm',
+    med: 'https://www.planalto.gov.br/ccivil_03/leis/l13140.htm',
+    ec103: 'https://www.planalto.gov.br/ccivil_03/constituicao/emendas/emc/emc103.htm',
+    rpc: 'https://www.planalto.gov.br/ccivil_03/leis/l12618.htm',
+    l8212: 'https://www.planalto.gov.br/ccivil_03/leis/l8212cons.htm',
+    l8213: 'https://www.planalto.gov.br/ccivil_03/leis/l8213cons.htm',
+    stfSv: 'https://portal.stf.jus.br/textos/verTexto.asp?servico=jurisprudenciaSumulaVinculante',
+    stfJur: 'https://portal.stf.jus.br/jurisprudencia/',
+    stjSum: 'https://scon.stj.jus.br/SCON/sumstj/'
+  };
+
+  const BLOCKS = [
+    { id: 1, short: 'B1 • Const.', name: 'Bloco 1 — Direito Constitucional', cargo: 'AJAJ + TJAA', range: 'Dia 001 a 010', total: 10 },
+    { id: 2, short: 'B2 • Trabalho', name: 'Bloco 2 — Direito do Trabalho', cargo: 'AJAJ + TJAA', range: 'Dia 011 a 028', total: 18 },
+    { id: 3, short: 'B3 • Proc. Trab.', name: 'Bloco 3 — Direito Processual do Trabalho', cargo: 'AJAJ + TJAA', range: 'Dia 029 a 039', total: 11 },
+    { id: 4, short: 'B4 • Adm.', name: 'Bloco 4 — Direito Administrativo', cargo: 'AJAJ + TJAA', range: 'Dia 040 a 061', total: 22 },
+    { id: 5, short: 'B5 • Leg./DH/PcD', name: 'Bloco 5 — Legislação, Direitos Humanos e PcD', cargo: 'AJAJ + TJAA', range: 'Dia 062 a 076', total: 15 },
+    { id: 6, short: 'B6 • Arq./Orç.', name: 'Bloco 6 — Adm. Pública: Arquivologia e Orçamento', cargo: 'TJAA', range: 'Dia 077 a 080', total: 4 },
+    { id: 7, short: 'B7 • Civil', name: 'Bloco 7 — Direito Civil', cargo: 'AJAJ', range: 'Dia 081 a 096', total: 16 },
+    { id: 8, short: 'B8 • Proc. Civil', name: 'Bloco 8 — Direito Processual Civil', cargo: 'AJAJ', range: 'Dia 097 a 115', total: 19 },
+    { id: 9, short: 'B9 • Previd.', name: 'Bloco 9 — Noções de Direito Previdenciário', cargo: 'AJAJ', range: 'Dia 116 a 120', total: 5 },
+    { id: 10, short: 'B10 • Súm./Jur.', name: 'Bloco 10 — Súmulas, OJs e Jurisprudência', cargo: 'AJAJ + TJAA', range: 'Meta J01 a J20', total: 20 }
+  ];
+
+  // Helper compacto: [id, code, block, cargo, law, part, title, officialUrl, keywords]
+  const RAW_METAS = [
+    /* ===== BLOCO 1 — DIREITO CONSTITUCIONAL (Dia 001 a 010) ===== */
+    ['dia-001','Dia 001',1,'AJAJ + TJAA','Constituição Federal (CF/88)','1/8','Arts. 1º a 5º (incisos I a XL) — Princípios Fundamentais e Direitos Individuais (Parte 1)',U.cf+'#art1','principios fundamentais fundamentos objetivos relacoes internacionais igualdade legalidade casa sigilo telefonico reuniao associacao propriedade desapropriacao requisicao inafastabilidade direito adquirido lei penal retroatividade'],
+    ['dia-002','Dia 002',1,'AJAJ + TJAA','Constituição Federal (CF/88)','2/8','Art. 5º (incisos XLI a LXXIX e §§ 1º a 4º) — Direitos Individuais (Parte 2) e Remédios',U.cf+'#art5','racismo tortura trafico imprescritivel inafiancavel extradicao prisao presuncao inocencia habeas corpus mandado seguranca injuncao habeas data acao popular dados pessoais tratados direitos humanos aplicacao imediata'],
+    ['dia-003','Dia 003',1,'AJAJ + TJAA','Constituição Federal (CF/88)','3/8','Arts. 6º a 17 — Direitos Sociais, Nacionalidade, Direitos Políticos e Partidos Políticos',U.cf+'#art6','direitos sociais trabalhadores salario minimo fgts prescricao trabalhista nacionalidade nato naturalizado cargos privativos perda nacionalidade ec 131 voto facultativo idades minimas inelegibilidade reflexa cassacao suspensao anterioridade eleitoral partidos'],
+    ['dia-004','Dia 004',1,'AJAJ + TJAA','Constituição Federal (CF/88)','4/8','Arts. 18 a 36 — Organização Político-Administrativa (União, Estados, Municípios, DF, Territórios) e Intervenção',U.cf+'#art18','organizacao estado autonomia federacao bens uniao competencias privativa comum concorrente intervencao federal estadual municipios estados df'],
+    ['dia-005','Dia 005',1,'AJAJ + TJAA','Constituição Federal (CF/88)','5/8','Arts. 37 a 41 — Administração Pública (Disposições Gerais e Servidores Públicos)',U.cf+'#art37','administracao publica limpe concurso publico cargos acumulação teto remuneratorio responsabilidade objetiva estado regresso mandato eletivo estabilidade servidor 3 anos'],
+    ['dia-006','Dia 006',1,'AJAJ + TJAA','Constituição Federal (CF/88)','6/8','Arts. 59 a 88 — Processo Legislativo (59–69), Fiscalização Contábil/Financeira (70–75) e Poder Executivo (76–88)',U.cf+'#art59','processo legislativo emenda constitucional clausulas petreas medida provisoria veto sancao tcu tribunal contas presidente republica vacancia crimes responsabilidade'],
+    ['dia-007','Dia 007',1,'AJAJ + TJAA','Constituição Federal (CF/88)','7/8','Arts. 92 a 105 e 111 a 116 — Poder Judiciário (Disposições Gerais, STF, CNJ, STJ, TST, TRTs, Juízes do Trabalho e CSJT)',U.cf+'#art92','poder judiciario garantias magistratura vitaliciedade quinto constitucional precatorios stf cnj stj tst trt justica trabalho csjt enamat competencia art 114 ec 122'],
+    ['dia-008','Dia 008',1,'AJAJ + TJAA','Constituição Federal (CF/88)','8/8','Arts. 127 a 135; 194–195; 201–217; 225–230 — Funções Essenciais à Justiça e Ordem Social (recorte do edital)',U.cf+'#art127','ministerio publico agu defensoria advocacia ordem social seguridade social previdencia saude educacao meio ambiente familia idoso'],
+    ['dia-009','Dia 009',1,'AJAJ','Lei nº 9.868/1999 (ADI e ADC)','1/1','Arts. 1º a 31 — Processo e julgamento da ADI e da ADC perante o STF (leitura integral)',U.adi,'adi adc controle concentrado constitucionalidade legitimados medida cautelar modulacao efeitos dois tercos amicus curiae efeito vinculante'],
+    ['dia-010','Dia 010',1,'AJAJ','Lei nº 9.882/1999 (ADPF) + CF','1/1','Lei 9.882/1999 (arts. 1º a 13) + CF/88 (arts. 97, 102, I, "a", §§ 1º–2º e 103) — ADPF e Controle de Constitucionalidade',U.adpf,'adpf subsidiariedade preceito fundamental lei municipal direito pre constitucional reserva plenario clausula art 97 controle constitucionalidade'],
+
+    /* ===== BLOCO 2 — DIREITO DO TRABALHO (Dia 011 a 028) ===== */
+    ['dia-011','Dia 011',2,'AJAJ + TJAA','Constituição Federal (CF/88)','1/1','Arts. 7º a 11 — Direitos Constitucionais dos Trabalhadores e Direito Coletivo',U.cf+'#art7','art 7 trabalhadores direitos trabalhistas hora extra 50 ferias terco licenca gestante paternidade sindicato unicidade sindical greve representante empregados'],
+    ['dia-012','Dia 012',2,'AJAJ + TJAA','CLT (Decreto-Lei nº 5.452/1942)','1/11','Arts. 1º a 56 — Normas Gerais, Relação de Emprego, Grupo Econômico, Sucessão e Responsabilidade',U.clt+'#art1','empregador empregado grupo economico identidade socios sucessao trabalhista socio retirante responsabilidade ctps prescricao art 11'],
+    ['dia-013','Dia 013',2,'AJAJ + TJAA','CLT (Decreto-Lei nº 5.452/1942)','2/11','Arts. 57 a 75-F — Duração do Trabalho, Jornada, Intervalos, DSR, Noturno, Horas Extras e Teletrabalho',U.clt+'#art57','jornada horas extras minutos residuais in itinere banco de horas 12x36 tempo parcial cargo confianca intervalo intrajornada interjornada adicional noturno teletrabalho'],
+    ['dia-014','Dia 014',2,'AJAJ + TJAA','CLT (Decreto-Lei nº 5.452/1942)','3/11','Arts. 76 a 153 — Salário Mínimo e Férias (direito, duração, concessão, época, remuneração e abono)',U.clt+'#art129','salario minimo ferias faltas injustificadas fracionamento 3 periodos dois dias feriado abono pecuniario ferias coletivas perda ferias'],
+    ['dia-015','Dia 015',2,'AJAJ + TJAA','CLT (Decreto-Lei nº 5.452/1942)','4/11','Arts. 154 a 223-G — Segurança/Medicina do Trabalho (CIPA, Insalubridade, Periculosidade) e Dano Extrapatrimonial',U.clt+'#art189','cipa epi insalubridade 10 20 40 periculosidade 30 dano extrapatrimonial dano moral tarifacao'],
+    ['dia-016','Dia 016',2,'AJAJ + TJAA','CLT (Decreto-Lei nº 5.452/1942)','5/11','Arts. 372 a 441 — Proteção ao Trabalho da Mulher, Gestante, Licença-Maternidade e Menor',U.clt+'#art372','trabalho mulher gestante lactante insalubridade licenca maternidade 120 dias amamentacao menor aprendiz 14 16 18'],
+    ['dia-017','Dia 017',2,'AJAJ + TJAA','CLT (Decreto-Lei nº 5.452/1942)','6/11','Arts. 442 a 467 — Contrato Individual, Intermitente, Salário, Remuneração, Equiparação e Pagamento',U.clt+'#art442','contrato trabalho prazo determinado experiencia 90 dias intermitente salario utilidade gorjeta ajuda custo premios equiparacao salarial art 461 irredutibilidade'],
+    ['dia-018','Dia 018',2,'AJAJ + TJAA','CLT (Decreto-Lei nº 5.452/1942)','7/11','Arts. 468 a 476-A — Alteração do Contrato (unilateral/bilateral, jus variandi), Suspensão e Interrupção',U.clt+'#art468','alteracao contratual lesiva jus variandi reversao transferencia adicional 25 suspensao interrupcao faltas justificadas art 473 lay off'],
+    ['dia-019','Dia 019',2,'AJAJ + TJAA','CLT (Decreto-Lei nº 5.452/1942)','8/11','Arts. 477 a 491 — Rescisão (justa causa, indireta, acordo mútuo, culpa recíproca, indenização) e Aviso Prévio',U.clt+'#art477','rescisao prazo 10 dias multa 477 justa causa art 482 rescisao indireta art 483 distrato acordo mutuo 484-a culpa reciproca aviso previo'],
+    ['dia-020','Dia 020',2,'AJAJ + TJAA','CLT (Decreto-Lei nº 5.452/1942)','9/11','Arts. 492 a 510-D — Estabilidade, Garantias Provisórias, Reintegração, Arbitragem e Representação',U.clt+'#art492','estabilidade reintegracao inquerito falta grave arbitragem hipersuficiente comissao representantes empregados 200'],
+    ['dia-021','Dia 021',2,'AJAJ + TJAA','CLT (Decreto-Lei nº 5.452/1942)','10/11','Arts. 511 a 577 — Organização Sindical, Categorias e Categoria Diferenciada',U.clt+'#art511','sindicato categoria diferenciada dirigente sindical estabilidade 7 titulares 7 suplentes contribuicao sindical facultativa'],
+    ['dia-022','Dia 022',2,'AJAJ + TJAA','CLT (Decreto-Lei nº 5.452/1942)','11/11','Arts. 611 a 625-H — Convenções e Acordos Coletivos (ACT/CCT) e Comissões de Conciliação Prévia',U.clt+'#art611','negociado sobre legislado 611-a 611-b ultratividade vedada prazo 2 anos prevalencia acordo sobre convencao ccp'],
+    ['dia-023','Dia 023',2,'AJAJ + TJAA','Lei nº 8.036/1990 (FGTS)','1/2','Arts. 1º a 17 — FGTS (Parte 1: natureza jurídica, depósitos, contas vinculadas e gestão)',U.fgts,'fgts 8 por cento aprendiz 2 por cento conta vinculada depositos conselho curador caixa'],
+    ['dia-024','Dia 024',2,'AJAJ + TJAA','Lei nº 8.036/1990 (FGTS)','2/2','Arts. 18 a 32 — FGTS (Parte 2: multa rescisória, hipóteses de saque e prescrição)',U.fgts,'fgts multa 40 por cento 20 por cento acordo saque aposentadoria doenca grave prescricao 5 anos'],
+    ['dia-025','Dia 025',2,'AJAJ + TJAA','Leis 4.090/62, 4.749/65, 605/49 e 12.506/11','1/1','13º Salário (integral), Repouso Semanal Remunerado (DSR) e Aviso Prévio Proporcional (AJAJ)',U.aviso,'decimo terceiro 13 salario parcelas novembro dezembro dsr repouso semanal aviso previo proporcional 3 dias 90 dias'],
+    ['dia-026','Dia 026',2,'AJAJ','Lei nº 6.019/1974','1/1','Arts. 1º a 20 — Trabalho Temporário e Prestação de Serviços a Terceiros (leitura integral)',U.terc,'trabalho temporario 180 dias 90 dias terceirizacao atividade fim responsabilidade subsidiaria quarentena 18 meses'],
+    ['dia-027','Dia 027',2,'AJAJ','Lei nº 7.783/1989 + Convenção 87 OIT','1/1','Lei de Greve e Serviços Essenciais (arts. 1º a 18) + Convenção nº 87 da OIT (Liberdade Sindical)',U.greve,'greve servicos essenciais aviso previo 48 horas 72 horas lockout vedado suspensao contrato convencao 87 oit'],
+    ['dia-028','Dia 028',2,'AJAJ','Leis nº 14.611/2023 e 14.442/2022','1/1','Igualdade Salarial entre Mulheres e Homens (Lei 14.611/23) + Teletrabalho e Trabalho Remoto (Lei 14.442/22)',U.igualdade,'igualdade salarial mulheres homens relatorio transparencia 100 empregados teletrabalho auxilio alimentacao'],
+
+    /* ===== BLOCO 3 — DIREITO PROCESSUAL DO TRABALHO (Dia 029 a 039) ===== */
+    ['dia-029','Dia 029',3,'AJAJ + TJAA','CLT — Processo do Trabalho','1/7','Arts. 643 a 735 — Justiça do Trabalho, Varas, TRTs, TST e Serviços Auxiliares',U.clt+'#art643','competencia territorial local prestacao servicos art 651 varas trabalho trt tst secretaria oficial justica'],
+    ['dia-030','Dia 030',3,'AJAJ + TJAA','CLT — Processo do Trabalho','2/7','Arts. 763 a 799 — Princípios, Atos/Prazos, Custas, Partes, Honorários, Nulidades e Exceções',U.clt+'#art763','subsidiariedade art 769 prazos dias uteis art 775 custas 2 por cento justica gratuita 40 rgps honorarios sucumbencia 5 a 15 nulidades excecao incompetencia 5 dias'],
+    ['dia-031','Dia 031',3,'AJAJ + TJAA','CLT — Processo do Trabalho','3/7','Arts. 800 a 836 — Audiências, Revelia, Confissão, Provas, Sentença, Coisa Julgada e Liquidação',U.clt+'#art800','excecao incompetencia territorial art 800 audiencia onus prova art 818 testemunhas preposto revelia sentenca liquidacao'],
+    ['dia-032','Dia 032',3,'AJAJ + TJAA','CLT — Processo do Trabalho','4/7','Arts. 837 a 855-E — Dissídios Individuais, Ritos Ordinário e Sumaríssimo, Inquérito e Jurisdição Voluntária',U.clt+'#art837','reclamacao trabalhista arquivamento revelia advogado presente art 844 sumarissimo 40 salarios minimos 2 testemunhas acordo extrajudicial 855-b'],
+    ['dia-033','Dia 033',3,'AJAJ','CLT — Processo do Trabalho','5/7','Arts. 856 a 875 — Dissídios Coletivos (extensão, cumprimento e revisão de sentença normativa)',U.clt+'#art856','dissidio coletivo comum acordo sentenca normativa revisao extensao poder normativo'],
+    ['dia-034','Dia 034',3,'AJAJ + TJAA','CLT — Processo do Trabalho','6/7','Arts. 876 a 892 — Execução Trabalhista, IDPJ, Penhora, Embargos à Execução, Praça/Leilão e Arrematação',U.clt+'#art876','execucao trabalhista idpj desconsideracao personalidade juridica 855-a citacao 48 horas embargos execucao 5 dias cndt'],
+    ['dia-035','Dia 035',3,'AJAJ + TJAA','CLT — Processo do Trabalho','7/7','Arts. 893 a 902 — Recursos no Processo do Trabalho (RO, RR, AP, AI, Embargos, ED)',U.clt+'#art893','recursos trabalhistas 8 dias recurso ordinario recurso revista transcendencia agravo peticao instrumento embargos declaracao 5 dias deposito recursal'],
+    ['dia-036','Dia 036',3,'AJAJ + TJAA','Lei nº 5.584/1970 + LC nº 75/1993','1/1','Lei 5.584/1970 (integral — normas proc. trabalho) + LC 75/1993 (arts. 83 a 115 — MPT, AJAJ)',U.l5584,'lei 5584 rito sumario alcada 2 salarios minimos prazo unificado 8 dias mpt ministerio publico trabalho lc 75'],
+    ['dia-037','Dia 037',3,'AJAJ + TJAA','Lei nº 11.419/2006','1/1','Arts. 1º a 22 — Informatização do Processo Judicial (leitura integral)',U.l11419,'processo eletronico diario justica eletronico intimacao portal 10 dias corridos indisponibilidade prorrogacao'],
+    ['dia-038','Dia 038',3,'AJAJ','Resolução CSJT nº 185/2017','1/1','Normas atinentes ao Processo Judicial Eletrônico (PJe) na Justiça do Trabalho',U.csjt,'pje resolucao csjt 185 sistema eletronico peticionamento indisponibilidade'],
+    ['dia-039','Dia 039',3,'AJAJ + TJAA','INs TST nº 39/2016 e 41/2018','1/1','Aplicação do CPC/2015 ao Processo do Trabalho e normas processuais da Reforma Trabalhista',U.tstJur,'instrucao normativa 39 41 tst aplicacao cpc direito intertemporal reforma trabalhista'],
+
+    /* ===== BLOCO 4 — DIREITO ADMINISTRATIVO (Dia 040 a 061) ===== */
+    ['dia-040','Dia 040',4,'AJAJ + TJAA','LINDB (Decreto-Lei nº 4.657/1942)','1/1','Arts. 20 a 30 — Aplicação da LINDB na Administração Pública (segurança jurídica e motivação)',U.lindb,'lindb art 20 30 consequencialismo erro grosseiro dolo seguranca juridica transicao consulta publica'],
+    ['dia-041','Dia 041',4,'AJAJ + TJAA','Lei nº 13.869/2019 (Abuso de Autoridade)','1/1','Arts. 1º a 45 — Crimes de Abuso de Autoridade (sujeitos, efeitos, penas e tipos penais)',U.abuso,'abuso autoridade dolo especifico finalidade prejudicar beneficiar divergencia interpretacao nao configura efeitos condenacao reincidencia'],
+    ['dia-042','Dia 042',4,'AJAJ + TJAA','Lei nº 9.784/1999 (Processo Adm. Federal)','1/2','Arts. 1º a 35 — Princípios, direitos/deveres, competência, impedimento/suspeição e prazos',U.l9784,'processo administrativo delegacao avocacao vedacoes delegacao impedimento suspeicao prazos'],
+    ['dia-043','Dia 043',4,'AJAJ + TJAA','Lei nº 9.784/1999 (Processo Adm. Federal)','2/2','Arts. 36 a 70 — Instrução, dever de decidir, motivação, anulação/revogação, recursos e revisão',U.l9784,'dever decidir 30 dias motivacao anulacao revogacao decadencia 5 anos art 54 recurso administrativo 10 dias reformatio in pejus revisao'],
+    ['dia-044','Dia 044',4,'AJAJ + TJAA','Lei nº 8.112/1990 (RJU — Sem Título VI)','1/4','Arts. 1º a 49 — Provimento, Vacância, Remoção, Redistribuição e Vencimento/Remuneração',U.l8112,'8112 provimento nomeacao posse 30 dias exercicio 15 dias estagio probatorio readaptacao reversao reintegracao reconducao vacancia remocao redistribuicao'],
+    ['dia-045','Dia 045',4,'AJAJ + TJAA','Lei nº 8.112/1990 (RJU — Sem Título VI)','2/4','Arts. 50 a 115 — Vantagens, Férias, Licenças, Afastamentos, Concessões, Tempo de Serviço e Petição',U.l8112,'vantagens indenizacoes gratificacoes adicionais ferias 3 etapas licencas doenca familia capacitacao afastamentos concessoes'],
+    ['dia-046','Dia 046',4,'AJAJ + TJAA','Lei nº 8.112/1990 (RJU — Sem Título VI)','3/4','Arts. 116 a 142 — Regime Disciplinar (deveres, proibições, acumulação, responsabilidades e penalidades)',U.l8112,'regime disciplinar advertencia suspensao 90 dias demissao cassacao aposentadoria prescricao 5 anos 2 anos 180 dias art 142'],
+    ['dia-047','Dia 047',4,'AJAJ + TJAA','Lei nº 8.112/1990 (RJU — Sem Título VI)','4/4','Arts. 143 a 182 — Processo Administrativo Disciplinar (Sindicância, Inquérito, Julgamento e Revisão)',U.l8112,'pad sindicancia 30 dias inquerito 60 dias afastamento preventivo rito sumario revisao pad'],
+    ['dia-048','Dia 048',4,'AJAJ + TJAA','Lei nº 11.416/2006 (Carreiras PJU)','1/1','Arts. 1º a 31 — Carreiras dos Servidores do Poder Judiciário da União (leitura integral)',U.l11416,'carreiras pju analista tecnico auxiliar adicional qualificacao aq funcao comissionada cargo comissao'],
+    ['dia-049','Dia 049',4,'AJAJ + TJAA','Lei nº 14.133/2021 (Licitações e Contratos)','1/5','Arts. 1º a 39 — Âmbito, princípios, agentes públicos, fases, modalidades e critérios de julgamento',U.l14133,'nova lei licitacoes 14133 agente contratacao segregacao funcoes modalidades pregao concorrencia concurso leilao dialogo competitivo criterios julgamento'],
+    ['dia-050','Dia 050',4,'AJAJ + TJAA','Lei nº 14.133/2021 (Licitações e Contratos)','2/5','Arts. 40 a 77 — Compras, obras, serviços, alienações e Contratação Direta (dispensa e inexigibilidade)',U.l14133,'contratacao direta inexigibilidade art 74 dispensa art 75 emergencia alienacao bens'],
+    ['dia-051','Dia 051',4,'AJAJ + TJAA','Lei nº 14.133/2021 (Licitações e Contratos)','3/5','Arts. 78 a 114 — Procedimentos Auxiliares (SRP, credenciamento) e Formalização/Garantias contratuais',U.l14133,'procedimentos auxiliares credenciamento srp sistema registro precos pre qualificacao garantias contrato 5 por cento 10 por cento'],
+    ['dia-052','Dia 052',4,'AJAJ + TJAA','Lei nº 14.133/2021 (Licitações e Contratos)','4/5','Arts. 115 a 154 — Execução, alteração, extinção, recebimento, pagamentos e nulidades dos contratos',U.l14133,'contratos administrativos alteracao unilateral 25 por cento 50 por cento extincao nulidade pncp'],
+    ['dia-053','Dia 053',4,'AJAJ + TJAA','Lei nº 14.133/2021 (Licitações e Contratos)','5/5','Arts. 155 a 194 — Infrações, sanções, impugnações, recursos, controle e disposições gerais',U.l14133,'sancoes licitacao advertencia multa impedimento 3 anos inidoneidade 3 a 6 anos impugnacao edital 3 dias uteis recurso 3 dias uteis'],
+    ['dia-054','Dia 054',4,'AJAJ + TJAA','Lei nº 8.429/1992 (Improbidade — LIA)','1/1','Arts. 1º a 25 (redação da Lei 14.230/2021) — Atos de improbidade, sanções, procedimento e prescrição',U.lia,'improbidade administrativa lia dolo especifico enriquecimento ilicito lesao erario principios taxativo legitimidade mp prescricao 8 anos intercorrente 4 anos'],
+    ['dia-055','Dia 055',4,'AJAJ + TJAA','Lei nº 12.846/2013 (Lei Anticorrupção)','1/1','Arts. 1º a 31 — Responsabilização objetiva, atos lesivos, sanções e acordo de leniência',U.l12846,'anticorrupcao pessoa juridica responsabilidade objetiva multa 0,1 a 20 por cento acordo leniencia cgu'],
+    ['dia-056','Dia 056',4,'AJAJ + TJAA','Lei nº 8.987/1995 (Concessões/Permissões)','1/1','Arts. 1º a 47 — Serviço adequado, licitação, contrato, encargos, intervenção, extinção e reversão',U.l8987,'concessao permissao servico publico encamapacao caducidade rescisao anulacao falencia intervencao'],
+    ['dia-057','Dia 057',4,'AJAJ + TJAA','Leis nº 11.079/2004 e 13.460/2017','1/1','PPPs (Lei 11.079/04 — arts. 1º a 30) + Direitos dos Usuários de Serviços Públicos (Lei 13.460/17 — integral)',U.ppp,'ppp parceria publico privada patrocinada administrativa 10 milhoes 5 a 35 anos spe usuarios carta servicos ouvidoria'],
+    ['dia-058','Dia 058',4,'AJAJ + TJAA','Lei nº 13.019/2014 (MROSC)','1/2','Arts. 1º a 42 — Parcerias com OSC (Parte 1: termos de colaboração/fomento, chamamento e celebração)',U.mrosc,'mrosc osc termo colaboracao fomento acordo cooperacao chamamento publico'],
+    ['dia-059','Dia 059',4,'AJAJ + TJAA','Lei nº 13.019/2014 (MROSC)','2/2','Arts. 43 a 88 — Parcerias com OSC (Parte 2: execução, monitoramento, prestação de contas e sanções)',U.mrosc,'mrosc prestacao contas monitoramento gestor parceria sancoes'],
+    ['dia-060','Dia 060',4,'AJAJ + TJAA','Lei nº 12.527/2011 (LAI) + Lei 9.962/2000','1/1','Lei de Acesso à Informação (arts. 1º a 47) + Regime de Emprego Público Federal (Lei 9.962/2000)',U.lai,'lai acesso informacao prazo 20 dias 10 dias sigilo ultrassecreta 25 secreta 15 reservada 5 emprego publico clt 9962'],
+    ['dia-061','Dia 061',4,'AJAJ + TJAA','Lei nº 13.709/2018 (LGPD)','1/1','Arts. 1º a 65 — Fundamentos, princípios, bases legais, direitos do titular, Poder Público e ANPD',U.lgpd,'lgpd dados pessoais sensiveis controlador operador encarregado dpo consentimento poder publico anpd sancoes'],
+
+    /* ===== BLOCO 5 — LEGISLAÇÃO, DIREITOS HUMANOS E PcD (Dia 062 a 076) ===== */
+    ['dia-062','Dia 062',5,'AJAJ + TJAA','Regimento Interno do TRT 23ª Região','1/4','Parte 1 (1º quarto) — Organização, Composição, Posse, Tribunal Pleno e Órgãos (atual. até RA 972/2026)',U.trt23Ri,'regimento interno trt 23 composicao desembargadores posse tribunal pleno orgaos'],
+    ['dia-063','Dia 063',5,'AJAJ + TJAA','Regimento Interno do TRT 23ª Região','2/4','Parte 2 (2º quarto) — Competências do Pleno, Turmas, Presidência, Vice-Presidência e Corregedoria',U.trt23Ri,'regimento interno trt 23 competencias pleno turmas presidencia corregedoria'],
+    ['dia-064','Dia 064',5,'AJAJ + TJAA','Regimento Interno do TRT 23ª Região','3/4','Parte 3 (3º quarto) — Ordem dos Serviços, Distribuição, Sessões, Sustentações e Julgamentos',U.trt23Ri,'regimento interno trt 23 distribuicao sessoes sustentacao oral julgamentos'],
+    ['dia-065','Dia 065',5,'AJAJ + TJAA','Regimento Interno do TRT 23ª Região','4/4','Parte 4 (4º quarto) — Processos Originários, Recursos Internos, Emendas Regimentais e Disposições Finais',U.trt23Ri,'regimento interno trt 23 agravo interno embargos emendas regimentais'],
+    ['dia-066','Dia 066',5,'AJAJ + TJAA','RA TRT23 nº 299/2017 (Código de Ética)','1/1','Estatuto de Conduta Ética dos Servidores do TRT da 23ª Região (leitura integral)',U.trt23Ri,'codigo etica trt 23 ra 299 2017 comissao etica deveres vedacoes'],
+    ['dia-067','Dia 067',5,'AJAJ + TJAA','Res. CNJ 400/2021 + Res. CSJT 460/2026*','1/1','Políticas de Sustentabilidade no Poder Judiciário e na Justiça do Trabalho (*sem questões no TEC)',U.cnj,'sustentabilidade pls plano logistica sustentavel cnj 400 csjt 460'],
+    ['dia-068','Dia 068',5,'AJAJ + TJAA','Res. CNJ 351/20 + CSJT 360/23 + RA 630/24*','1/1','Prevenção e Enfrentamento do Assédio Moral, Sexual e Discriminação (*RA 630/24 sem questões no TEC)',U.cnj,'assedio moral sexual discriminacao cnj 351 csjt 360 comissao'],
+    ['dia-069','Dia 069',5,'AJAJ + TJAA','Res. CNJ 492/2023* + Res. CSJT 368/2023','1/1','Perspectiva de Gênero no Judiciário (*sem questões no TEC) + Programa de Equidade de Raça, Gênero e Diversidade',U.cnj,'perspectiva genero cnj 492 protocolo julgamento equidade raca csjt 368'],
+    ['dia-070','Dia 070',5,'AJAJ + TJAA','CF/88 + DUDH (1948)','1/1','CF/88 (art. 5º, §§ 2º e 3º) + Declaração Universal dos Direitos Humanos (arts. 1º a 30)',U.cf+'#art5','direitos humanos dudh declaracao universal 1948 tratados supralegal emenda constitucional'],
+    ['dia-071','Dia 071',5,'AJAJ + TJAA','PIDCP e PIDESC (Decs. 592/92 e 591/92)','1/1','Pacto Internacional dos Direitos Civis e Políticos + Pacto dos Direitos Econômicos, Sociais e Culturais',U.cf,'pidcp pidesc pacto direitos civis politicos economicos sociais culturais 1966'],
+    ['dia-072','Dia 072',5,'AJAJ + TJAA','Conv. Discriminação Racial + CEDAW','1/1','Convenção Eliminação Discriminação Racial (Dec. 65.810/69) + Convenção contra Discriminação da Mulher (Dec. 4.377/02)',U.cf,'discriminacao racial cedaw mulher acoes afirmativas'],
+    ['dia-073','Dia 073',5,'AJAJ + TJAA','Lei nº 13.146/2015 (LBI — Estatuto PcD)','1/2','Arts. 1º a 52 — Parte 1: Disposições gerais, igualdade, direitos fundamentais e avaliação biopsicossocial',U.lbi,'lbi estatuto pessoa deficiencia pcd avaliacao biopsicossocial capacidade civil curatela tomada decisao apoiada'],
+    ['dia-074','Dia 074',5,'AJAJ + TJAA','Lei nº 13.146/2015 (LBI — Estatuto PcD)','2/2','Arts. 53 a 127 — Parte 2: Acessibilidade, tecnologia assistiva, acesso à justiça, crimes e disposições finais',U.lbi,'lbi acessibilidade desenho universal barreiras tecnologia assistiva crimes pcd'],
+    ['dia-075','Dia 075',5,'AJAJ + TJAA','Dec. 6.949/09 + Leis 10.048 e 10.098 + Dec. 5.296','1/1','Convenção Internacional PcD e Protocolo + Prioridade de Atendimento e Normas Gerais de Acessibilidade',U.d6949,'convencao nova york pcd equivalencia emenda prioridade atendimento 10048 acessibilidade 10098'],
+    ['dia-076','Dia 076',5,'AJAJ + TJAA','Res. CNJ 401/2021 + Res. CSJT 386/2024*','1/1','Acessibilidade e Inclusão de PcD no Judiciário e na Justiça do Trabalho (*Res. CSJT 386/24 sem questões no TEC)',U.cnj,'acessibilidade inclusao pcd judiciario cnj 401 csjt 386'],
+
+    /* ===== BLOCO 6 — ARQUIVOLOGIA E ORÇAMENTO — EXCLUSIVO TJAA (Dia 077 a 080) ===== */
+    ['dia-077','Dia 077',6,'TJAA','Res. CNJ nº 324/2020 + Lei nº 8.159/1991','1/1','Proname (Gestão Documental e Memória no Poder Judiciário) + Política Nacional de Arquivos',U.arq,'arquivologia proname cnj 324 lei 8159 arquivo corrente intermediario permanente tabela temporalidade eliminacao'],
+    ['dia-078','Dia 078',6,'TJAA','CF/88 (165–169) + Lei nº 4.320/1964','1/1','Orçamento Público na CF (arts. 165–169) + Execução da Despesa e Suprimento de Fundos (Lei 4.320, arts. 58–70)',U.l4320,'orcamento publico ppa ldo loa principios orcamentarios creditos adicionais empenho liquidacao pagamento suprimento fundos'],
+    ['dia-079','Dia 079',6,'TJAA','Lei Complementar nº 101/2000 (LRF)','1/2','Arts. 1º a 39 — Parte 1: Planejamento (LDO/LOA), Receita, Despesa, Pessoal e Dívida Pública',U.lrf,'lrf responsabilidade fiscal limites despesa pessoal 50 60 uniao judiciario 6 por cento prudencial 95 renuncia receita'],
+    ['dia-080','Dia 080',6,'TJAA','Lei Complementar nº 101/2000 (LRF)','2/2','Arts. 40 a 75 — Parte 2: Gestão Patrimonial, Transparência, Controle, Fiscalização e Disposições Finais',U.lrf,'lrf restos a pagar ultimos dois quadrimestres transparencia rreo rgf controle fiscalizacao'],
+
+    /* ===== BLOCO 7 — DIREITO CIVIL — EXCLUSIVO AJAJ (Dia 081 a 096) ===== */
+    ['dia-081','Dia 081',7,'AJAJ','Código Civil (Lei nº 10.406/2002)','1/16','Arts. 1º a 78 — Pessoa Natural, Personalidade, Capacidade, Ausência, Pessoas Jurídicas e Domicílio',U.cc+'#art1','pessoa natural personalidade nascimento vida emancipacao incapacidade absoluta relativa ausencia desconsideracao art 50 domicilio'],
+    ['dia-082','Dia 082',7,'AJAJ','Código Civil (Lei nº 10.406/2002)','2/16','Arts. 79 a 137 — Bens (em si, reciprocamente, públicos) e Negócio Jurídico (gerais, representação, elementos acidentais)',U.cc+'#art79','bens moveis imoveis fungiveis publicos uso comum dominicais negocio juridico condicao termo encargo'],
+    ['dia-083','Dia 083',7,'AJAJ','Código Civil (Lei nº 10.406/2002)','3/16','Arts. 138 a 188 — Defeitos do Negócio Jurídico, Invalidade (nulidade/anulabilidade) e Atos Ilícitos',U.cc+'#art138','defeitos negocio juridico erro dolo coacao estado perigo lesao fraude credores simulacao nulidade anulabilidade 4 anos ato ilicito'],
+    ['dia-084','Dia 084',7,'AJAJ','Código Civil (Lei nº 10.406/2002)','4/16','Arts. 189 a 232 — Prescrição, Decadência e Prova',U.cc+'#art189','prescricao decadencia prazo geral 10 anos art 205 reparacao civil 3 anos art 206 impedimento suspensao interrupcao'],
+    ['dia-085','Dia 085',7,'AJAJ','Código Civil (Lei nº 10.406/2002)','5/16','Arts. 233 a 303 — Obrigações (Parte 1: dar, fazer, não fazer, alternativas, divisíveis, solidárias e transmissão)',U.cc+'#art233','obrigacoes dar coisa certa incerta solidariedade nao se presume cessao credito assuncao divida'],
+    ['dia-086','Dia 086',7,'AJAJ','Código Civil (Lei nº 10.406/2002)','6/16','Arts. 304 a 388 — Obrigações (Parte 2: adimplemento, pagamento, consignação, sub-rogação, novação, compensação)',U.cc+'#art304','pagamento consignacao sub rogacao imputacao dacao novacao compensacao confusao remissao'],
+    ['dia-087','Dia 087',7,'AJAJ','Código Civil (Lei nº 10.406/2002)','7/16','Arts. 389 a 420 — Obrigações (Parte 3: inadimplemento, mora, perdas e danos, juros, cláusula penal e arras)',U.cc+'#art389','inadimplemento mora perdas danos juros selic clausula penal arras confirmatorias penitenciais'],
+    ['dia-088','Dia 088',7,'AJAJ','Código Civil (Lei nº 10.406/2002)','8/16','Arts. 421 a 480 — Contratos em Geral (princípios, formação, vícios redibitórios, evicção e extinção)',U.cc+'#art421','contratos funcao social boa fe objetiva vicios redibitorios eviccao onerosidade excessiva resolucao'],
+    ['dia-089','Dia 089',7,'AJAJ','Código Civil (Lei nº 10.406/2002)','9/16','Arts. 481 a 592 — Contratos em Espécie (Parte 1: compra e venda, troca, doação, locação de coisas e empréstimo)',U.cc+'#art481','compra venda venda ascendente descendente doacao revogacao ingratidao comodato mutuo'],
+    ['dia-090','Dia 090',7,'AJAJ','Código Civil (Lei nº 10.406/2002)','10/16','Arts. 593 a 721 — Contratos em Espécie (Parte 2: prestação de serviços, empreitada, depósito, mandato, comissão)',U.cc+'#art593','prestacao servicos empreitada 5 anos garantia solidez deposito mandato procuracao'],
+    ['dia-091','Dia 091',7,'AJAJ','Código Civil (Lei nº 10.406/2002)','11/16','Arts. 722 a 853 — Contratos em Espécie (Parte 3: corretagem, transporte, seguro, fiança, transação e compromisso)',U.cc+'#art722','transporte responsabilidade objetiva seguro fianca beneficio ordem transacao'],
+    ['dia-092','Dia 092',7,'AJAJ','Código Civil (Lei nº 10.406/2002)','12/16','Arts. 927 a 980 — Responsabilidade Civil (arts. 927–954) e Direito de Empresa: Do Empresário (arts. 966–980)',U.cc+'#art927','responsabilidade civil objetiva risco atividade empregador art 932 empresario art 966'],
+    ['dia-093','Dia 093',7,'AJAJ','Código Civil (Lei nº 10.406/2002)','13/16','Arts. 1.196 a 1.276 — Posse (aquisição, efeitos, perda) e Propriedade (aquisição móvel/imóvel e perda)',U.cc+'#art1196','posse detentor composse usucapiao extraordinaria 15 ordinaria 10 especial urbana 5 rural 5 registro'],
+    ['dia-094','Dia 094',7,'AJAJ','Código Civil (Lei nº 10.406/2002)','14/16','Arts. 1.277 a 1.368-B — Vizinhança, Condomínio Geral e Edilício, Propriedade Resolúvel e Propriedade Fiduciária',U.cc+'#art1277','vizinhanca condominio edilicio multa 2 por cento propriedade fiduciaria multipropriedade'],
+    ['dia-095','Dia 095',7,'AJAJ','Código Civil (Lei nº 10.406/2002)','15/16','Arts. 1.369 a 1.430 — Direitos Reais sobre Coisa Alheia (Superfície, Servidões, Usufruto, Uso, Habitação e Promitente)',U.cc+'#art1369','direitos reais superficie servidao usufruto inalienavel habitacao promitente comprador'],
+    ['dia-096','Dia 096',7,'AJAJ','CC + MP 2.220/01 + Lei 6.015/73','16/16','CC (arts. 1.431–1.505 e 1.510-A–E: Penhor, Hipoteca e Laje) + MP 2.220/01 (CUEM) + Art. 216-B Lei 6.015 (Adjudicação)',U.cc+'#art1431','penhor hipoteca pacto comissorio vedado direito laje cuem adjudicacao compulsoria extrajudicial'],
+
+    /* ===== BLOCO 8 — DIREITO PROCESSUAL CIVIL — EXCLUSIVO AJAJ (Dia 097 a 115) ===== */
+    ['dia-097','Dia 097',8,'AJAJ','CPC (Lei nº 13.105/2015)','1/15','Arts. 1º a 66 — Normas Fundamentais, Jurisdição, Ação, Limites, Cooperação Internacional e Competência Interna',U.cpc+'#art1','normas fundamentais cpc art 15 aplicacao subsidiaria cooperacao vedacao decisao surpresa competencia relativa absoluta'],
+    ['dia-098','Dia 098',8,'AJAJ','CPC (Lei nº 13.105/2015)','2/15','Arts. 70 a 138 — Partes, Procuradores, Sucessão, Litisconsórcio e Intervenção de Terceiros',U.cpc+'#art70','honorarios cpc 10 a 20 gratuidade litisconsorcio necessario unitario intervencao terceiros assistencia idpj amicus curiae'],
+    ['dia-099','Dia 099',8,'AJAJ','CPC (Lei nº 13.105/2015)','3/15','Arts. 139 a 187 — Juiz, Auxiliares da Justiça, Ministério Público, Advocacia Pública e Defensoria Pública',U.cpc+'#art139','poderes juiz impedimento suspeicao prazo em dobro fazenda publica mp defensoria'],
+    ['dia-100','Dia 100',8,'AJAJ','CPC (Lei nº 13.105/2015)','4/15','Arts. 188 a 283 — Atos Processuais (forma, prazos, comunicação, cartas, citações, intimações, nulidades e preclusão)',U.cpc+'#art188','negocio juridico processual art 190 prazos dias uteis art 219 citacao eletronica nulidades'],
+    ['dia-101','Dia 101',8,'AJAJ','CPC (Lei nº 13.105/2015)','5/15','Arts. 294 a 334 — Tutela Provisória; Formação/Suspensão/Extinção; Petição Inicial, Pedido, Valor da Causa e Conciliação',U.cpc+'#art294','tutela provisoria urgencia evidencia estabilizacao 304 peticao inicial improcedencia liminar 332 audiencia conciliacao'],
+    ['dia-102','Dia 102',8,'AJAJ','CPC (Lei nº 13.105/2015)','6/15','Arts. 335 a 368 — Resposta do Réu (Contestação, Reconvenção), Revelia, Julgamento Conforme o Estado e Audiência',U.cpc+'#art335','contestacao 15 dias reconvencao revelia saneamento julgamento antecipado parcial merito 356'],
+    ['dia-103','Dia 103',8,'AJAJ','CPC (Lei nº 13.105/2015)','7/15','Arts. 369 a 484 — Teoria Geral das Provas e Provas em Espécie (ata, depoimento, confissão, documentos, testemunhal, perícia)',U.cpc+'#art369','provas distribuicao dinamica onus prova art 373 ata notarial exibicao documentos pericia testemunhas'],
+    ['dia-104','Dia 104',8,'AJAJ','CPC (Lei nº 13.105/2015)','8/15','Arts. 485 a 512 — Sentença (elementos, efeitos), Remessa Necessária, Coisa Julgada e Liquidação de Sentença',U.cpc+'#art485','sentenca sem merito 485 com merito 487 fundamentacao 489 remessa necessaria 496 coisa julgada questao prejudicial'],
+    ['dia-105','Dia 105',8,'AJAJ','CPC (Lei nº 13.105/2015)','9/15','Arts. 513 a 538 — Cumprimento de Sentença (provisório, definitivo, impugnação, Fazenda Pública e obrigações)',U.cpc+'#art513','cumprimento sentenca multa 10 por cento honorarios 10 por cento 15 dias impugnacao fazenda publica 30 dias'],
+    ['dia-106','Dia 106',8,'AJAJ','CPC (Lei nº 13.105/2015)','10/15','Arts. 539–549; 554–568; 674–681; 700–702 — Procedimentos Especiais do Edital (Consignação, Possessórias, Embargos 3º, Monitória)',U.cpc+'#art539','consignacao pagamento possessorias fungibilidade embargos terceiro 674 acao monitoria 700'],
+    ['dia-107','Dia 107',8,'AJAJ','CPC (Lei nº 13.105/2015)','11/15','Arts. 771 a 846 — Processo de Execução (Parte 1: disposições gerais, títulos, espécies e penhora)',U.cpc+'#art771','execucao titulos extrajudiciais fraude execucao impenhorabilidade art 833 ordem penhora'],
+    ['dia-108','Dia 108',8,'AJAJ','CPC (Lei nº 13.105/2015)','12/15','Arts. 847 a 925 — Processo de Execução (Parte 2: avaliação, expropriação, embargos à execução, suspensão e extinção)',U.cpc+'#art847','adjudicacao leilao preco vil embargos execucao 15 dias parcelamento 916 prescricao intercorrente 921'],
+    ['dia-109','Dia 109',8,'AJAJ','CPC (Lei nº 13.105/2015)','13/15','Arts. 926 a 975 — Ordem nos Tribunais, Sistema de Precedentes, IAC, IRDR e Ação Rescisória',U.cpc+'#art926','precedentes art 927 irdr iac incidente assuncao competencia acao rescisoria 2 anos art 966'],
+    ['dia-110','Dia 110',8,'AJAJ','CPC (Lei nº 13.105/2015)','14/15','Arts. 994 a 1.026 — Recursos (Parte 1: disposições gerais, apelação, agravo de instrumento, agravo interno e ED)',U.cpc+'#art994','recursos cpc 15 dias apelacao agravo instrumento art 1015 taxatividade mitigada agravo interno embargos declaracao 5 dias'],
+    ['dia-111','Dia 111',8,'AJAJ','CPC (Lei nº 13.105/2015)','15/15','Arts. 1.027 a 1.044 — Recursos (Parte 2: ROC, REsp, RE, Recursos Repetitivos e Embargos de Divergência)',U.cpc+'#art1027','roc resp re repercussao geral recursos repetitivos embargos divergencia'],
+    ['dia-112','Dia 112',8,'AJAJ','Leis nº 8.009/1990 e 12.016/2009','1/1','Bem de Família (Lei 8.009/90 — integral) + Mandado de Segurança Individual e Coletivo (Lei 12.016/09 — arts. 1º a 29)',U.bemFam,'bem de familia impenhorabilidade excecoes fianca locacao mandado seguranca 120 dias decadencia ms coletivo'],
+    ['dia-113','Dia 113',8,'AJAJ','Lei nº 7.347/1985 (Ação Civil Pública)','1/1','Arts. 1º a 23 — Ação Civil Pública (legitimidade, inquérito civil, TAC, competência e coisa julgada)',U.acp,'acao civil publica acp legitimados inquerito civil tac compromisso ajustamento conduta coisa julgada erga omnes'],
+    ['dia-114','Dia 114',8,'AJAJ','Lei nº 9.099/1995 (Juizados Especiais)','1/1','Arts. 1º a 59 — Juizados Especiais Cíveis (princípios, competência, partes, procedimento, recursos e execução)',U.jec,'juizados especiais 40 salarios minimos 20 sem advogado recurso inominado 10 dias'],
+    ['dia-115','Dia 115',8,'AJAJ','Lei nº 13.140/2015 (Lei de Mediação)','1/1','Arts. 1º a 48 — Mediação entre particulares e autocomposição na Administração Pública (leitura integral)',U.med,'mediacao confidencialidade imparcialidade autocomposicao administracao publica'],
+
+    /* ===== BLOCO 9 — DIREITO PREVIDENCIÁRIO — EXCLUSIVO AJAJ (Dia 116 a 120) ===== */
+    ['dia-116','Dia 116',9,'AJAJ','CF/88 (Art. 40) + EC nº 103/2019','1/1','RPPS dos Servidores Públicos Federais — Art. 40 da CF e regras permanentes/transitórias da EC 103/2019',U.ec103,'rpps art 40 ec 103 2019 aposentadoria compulsoria 75 anos idade minima 62 65 voluntaria pensao morte acumulacao'],
+    ['dia-117','Dia 117',9,'AJAJ','Lei nº 8.112/1990 — Título VI','1/1','Arts. 183 a 231 — Seguridade Social do Servidor (benefícios, licenças saúde/maternidade, pensão e auxílio-reclusão)',U.l8112,'seguridade social servidor 8112 titulo vi licenca tratamento saude gestante 120 dias pensao auxilio reclusao'],
+    ['dia-118','Dia 118',9,'AJAJ','Lei nº 12.618/2012 (RPC Federal)','1/1','Arts. 1º a 33 — Regime de Previdência Complementar dos Servidores Públicos Federais (Funpresp)',U.rpc,'rpc previdencia complementar funpresp teto rgps adesao automatica patrocinador 8,5 por cento'],
+    ['dia-119','Dia 119',9,'AJAJ','Lei nº 8.212/1991 (RGPS — Custeio)','1/1','Arts. 1º a 31 — Noções do RGPS: princípios, organização da Seguridade Social, segurados e custeio básico',U.l8212,'rgps custeio 8212 segurados obrigatorios facultativo salario contribuicao anterioridade nonagesimal'],
+    ['dia-120','Dia 120',9,'AJAJ','Lei nº 8.213/1991 (RGPS — Benefícios)','1/1','Arts. 1º a 27 e 42 a 86 — Noções do RGPS: beneficiários, dependentes, carência e principais benefícios',U.l8213,'rgps beneficios 8213 dependentes classes carencia auxilio incapacidade aposentadoria salario maternidade'],
+
+    /* ===== BLOCO 10 — SÚMULAS, OJs E JURISPRUDÊNCIA (Meta J01 a J20) ===== */
+    ['meta-j01','Meta J01',10,'AJAJ + TJAA','Súmulas Vinculantes do STF','1/3','SV nº 1 a 20 — Destaques FCC: SV 5 (PAD), SV 10 (reserva de plenário), SV 13 (nepotismo), SV 14 e SV 17 (precatórios)',U.stfSv,'sumula vinculante sv 4 salario minimo sv 5 pad advogado sv 10 reserva plenario sv 13 nepotismo sv 14 sv 17 precatorios'],
+    ['meta-j02','Meta J02',10,'AJAJ + TJAA','Súmulas Vinculantes do STF','2/3','SV nº 21 a 40 — Destaques FCC: SV 21 (recurso adm.), SV 22 e 23 (competência JT), SV 25 (depositário) e SV 37 (isonomia)',U.stfSv,'sumula vinculante sv 21 deposito previo sv 22 acidente trabalho sv 23 greve possessoria sv 25 depositario infiel sv 37 isonomia'],
+    ['meta-j03','Meta J03',10,'AJAJ + TJAA','Súmulas Vinculantes do STF','3/3','SV nº 41 a vigentes — Destaques FCC: SV 42 (índice federal), SV 43 (concurso), SV 44 (psicotécnico), SV 53 (JT) e SV 55',U.stfSv,'sumula vinculante sv 42 sv 43 concurso sv 44 psicotecnico lei sv 53 contribuicao previdenciaria jt sv 55 auxilio alimentacao'],
+    ['meta-j04','Meta J04',10,'AJAJ + TJAA','TST — Emprego, Terceirização e Contrato','1/6','Súmulas 12, 212, 331, 363, 386 e 430 + OJ 191 SDI-1 (continuidade, terceirização/ente público, contrato nulo e dono da obra)',U.tstSum,'sumula 12 ctps sumula 212 continuidade sumula 331 terceirizacao ente publico sumula 363 contrato nulo sumula 386 policial oj 191 dono obra'],
+    ['meta-j05','Meta J05',10,'AJAJ + TJAA','TST — Jornada, Horas Extras e Intervalos','2/6','Súmulas 60, 85, 90†, 110, 118, 291, 338, 366†, 428, 437† e 444 (†confrontar alterações da Reforma Trabalhista)',U.tstSum,'sumula 60 noturno sumula 85 compensacao sumula 90 in itinere sumula 291 supressao horas extras sumula 338 cartao ponto sumula 366 minutos residuais sumula 428 sobreaviso sumula 437 intervalo'],
+    ['meta-j06','Meta J06',10,'AJAJ + TJAA','TST — Salário, Equiparação e Férias','3/6','Súmulas 6†, 7, 14, 45, 51, 81, 159, 171, 203, 241, 264, 342, 367 e 450† (ADPF 501 — dobra de férias; †pós-Reforma)',U.tstSum,'sumula 6 equiparacao sumula 51 regulamento sumula 159 substituicao sumula 171 ferias proporcionais sumula 241 vale refeicao sumula 450 adpf 501 dobra ferias'],
+    ['meta-j07','Meta J07',10,'AJAJ + TJAA','TST — Insalubridade, Periculosidade e Estabil.','4/6','Súmulas 47, 80, 132, 191, 244, 248, 289, 364, 369, 378, 379, 390, 396 e 443 (EPI, gestante, sindical, acidentado, discriminatória)',U.tstSum,'sumula 80 epi sumula 244 gestante sumula 289 epi sumula 364 periculosidade sumula 369 dirigente sindical sumula 378 acidente trabalho sumula 390 estavel sumula 443 hiv discriminatoria'],
+    ['meta-j08','Meta J08',10,'AJAJ + TJAA','TST — Alteração, Rescisão, Aviso e FGTS','5/6','Súmulas 15, 29, 32, 43, 73, 182, 276, 282, 305, 348, 362, 371, 372†, 380, 440 e 441 (aviso prévio, abandono, transferência, FGTS)',U.tstSum,'sumula 32 abandono 30 dias sumula 43 transferencia sumula 276 aviso previo irrenunciavel sumula 362 fgts prescricao sumula 372 gratificacao funcao sumula 440 plano saude'],
+    ['meta-j09','Meta J09',10,'AJAJ + TJAA','TST — Prescrição, Coletivo e OJs Principais','6/6','Súmulas 114†, 153, 268, 277† (ADPF 323), 294, 308, 374 e 382 + OJs 119 SDC, 247†, 355 e 394 SDI-1',U.tstSum,'sumula 114 prescricao intercorrente sumula 268 interrupcao sumula 277 ultratividade adpf 323 sumula 294 sumula 374 diferenciada oj 119 oj 247 correios oj 355 interjornada oj 394 dsr 2023'],
+    ['meta-j10','Meta J10',10,'AJAJ + TJAA','TST Proc. — Competência, Partes e Honorários','1/5','Súmulas 122, 219†, 263, 303, 383, 425 e 463 + OJ 130 SDI-2 (revelia, jus postulandi, mandato, gratuidade, remessa necessária)',U.tstSum,'sumula 122 revelia sumula 303 remessa necessaria sumula 425 jus postulandi limites sumula 463 justica gratuita oj 130 sdi2'],
+    ['meta-j11','Meta J11',10,'AJAJ + TJAA','TST Proc. — Prazos, Audiência e Provas','2/5','Súmulas 1, 16, 74, 214, 357, 385, 395 e 460 (notificação postal, confissão, interlocutórias, testemunha, ônus da prova)',U.tstSum,'sumula 16 notificacao 48 horas sumula 74 confissao ficta sumula 214 decisoes interlocutorias irrecorribilidade sumula 357 testemunha litigando'],
+    ['meta-j12','Meta J12',10,'AJAJ + TJAA','TST Proc. — Recursos Trabalhistas (Parte 1)','3/5','Súmulas 23, 86, 126, 128, 245, 296, 297, 333, 393 e 422 (depósito recursal, prequestionamento, fatos/provas, dialeticidade)',U.tstSum,'sumula 86 massa falida sumula 126 fatos provas sumula 128 deposito recursal sumula 297 prequestionamento sumula 393 efeito devolutivo sumula 422 dialeticidade'],
+    ['meta-j13','Meta J13',10,'AJAJ + TJAA','TST Proc. — Recursos (P. 2), Execução e Ações','4/5','Súmulas 100, 192, 218, 266, 298, 353, 368, 414, 417, 418, 419 e 459 (execução, rescisória, MS, penhora em dinheiro)',U.tstSum,'sumula 100 rescisoria sumula 218 agravo instrumento sumula 266 execucao revista sumula 353 embargos sumula 414 mandado seguranca tutela sumula 417 penhora dinheiro'],
+    ['meta-j14','Meta J14',10,'AJAJ + TJAA','TST / TRT 23 — Precedentes Vinculantes e INs','5/5','Revisão consolidada: INs TST 39/2016 e 41/2018 + IRR, IRDR e IAC vigentes no TST e Súmulas/IRDR locais do TRT 23',U.trt23,'in 39 in 41 tst irr irdr iac precedentes vinculantes trt 23 sumulas locais'],
+    ['meta-j15','Meta J15',10,'AJAJ + TJAA','STF — Repercussão Geral Trabalhista (P. 1)','1/2','Temas 246 e 1.118 (terceirização/ente público e ônus da prova), Tema 725 (atividade-fim), Tema 1.046 (negociado) e Tema 935',U.stfJur,'tema 246 tema 1118 onus prova terceirizacao tema 725 atividade fim tema 1046 negociado legislado tema 935 contribuicao assistencial'],
+    ['meta-j16','Meta J16',10,'AJAJ + TJAA','STF — Repercussão Geral Trabalhista (P. 2)','2/2','Tema 1.232 (grupo econômico/execução), Tema 608 (FGTS), Tema 1.022 (estatais), ADPF 323, ADPF 501, ADC 58/59 e plataformas',U.stfJur,'tema 1232 grupo economico execucao tema 608 fgts 5 anos tema 1022 estatais motivacao adpf 323 adpf 501 adc 58 59 selic ipca'],
+    ['meta-j17','Meta J17',10,'AJAJ + TJAA','STF / STJ — Informativos Recentes (Const./Adm.)','1/1','Informativos dos últimos 2–3 anos: direitos fundamentais, Judiciário, servidores, nova LIA (14.230/21), Lei 14.133/21 e resp. civil',U.stfJur,'informativos stf stj tema 1199 lia retroatividade prescricao responsabilidade civil servidores'],
+    ['meta-j18','Meta J18',10,'AJAJ + TJAA','STJ / STF — Súmulas de Direito Administrativo','1/1','Súmulas STF 346 e 473 + STJ 333, 373, 591, 592, 611, 633, 634, 635, 641, 650, 651 e 665 (autotutela, PAD, licitação, LIA)',U.stjSum,'sumula 473 stf autotutela sumula 591 prova emprestada sumula 592 excesso prazo pad sumula 611 denuncia anonima sumula 633 sumula 641 portaria pad sumula 650'],
+    ['meta-j19','Meta J19',10,'AJAJ','STJ — Súmulas de Civil e Processo Civil','1/1','Súmulas STJ 37, 54, 84, 105, 227, 239, 303, 362, 364, 385, 387, 403, 486 e 549 (dano moral, bem de família, embargos 3º, MS)',U.stjSum,'sumula 37 dano moral material sumula 54 juros evento danoso sumula 84 embargos terceiro sumula 227 pessoa juridica dano moral sumula 364 bem familia solteiro sumula 385 negativacao sumula 549 fiador'],
+    ['meta-j20','Meta J20',10,'AJAJ','STF / STJ — Previdenciário e Revisão Final','1/1','Teses do STF sobre EC 103/2019 (RPPS) + Súmulas STJ 111, 336, 416 e 576 + revisão das súmulas marcadas nos erros do TEC',U.stjSum,'previdenciario ec 103 stf sumula 111 honorarios sumula 336 pensao renuncia sumula 576 auxilio acidente']
+  ];
+
+  const PLAN_140_METAS = RAW_METAS.map((r, idx) => ({
+    id: r[0],
+    code: r[1],
+    block: r[2],
+    blockName: BLOCKS[r[2] - 1].name,
+    blockShort: BLOCKS[r[2] - 1].short,
+    cargo: r[3],
+    law: r[4],
+    part: r[5],
+    title: r[6],
+    articles: `${r[1]} • Parte ${r[5]}`,
+    summary: r[6],
+    planaltoUrl: r[7],
+    keywords: r[8],
+    order: idx + 1,
+    isBuiltIn: true
+  }));
+
+  global.LeiSeca = global.LeiSeca || {};
+  global.LeiSeca.OFFICIAL_URLS = U;
+  global.LeiSeca.BLOCKS = BLOCKS;
+  global.LeiSeca.PLAN_140_METAS = PLAN_140_METAS;
+  global.LeiSeca.EXAM_DATE_ISO = '2027-05-16';
+})(window);

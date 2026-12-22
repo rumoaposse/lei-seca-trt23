@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#4338ca">
+  <meta name="description" content="Plano Diário de 140 Metas de Lei Seca, Súmulas e OJs — TRT 23ª Região (AJAJ + TJAA | Edital 01/2026 | FCC).">
+  <title>Lei Seca TRT 23 — 140 Metas (AJAJ + TJAA)</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" href="icons/icon-48.png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Topbar -->
+    <header class="topbar">
+      <div class="brand">
+        <img src="icons/icon-128.png" alt="Lei Seca TRT 23" class="brand-logo">
+        <div class="brand-text">
+          <h1 class="brand-title">Lei Seca TRT 23</h1>
+          <span class="brand-sub" id="envBadge">140 Metas • AJAJ + TJAA • FCC</span>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <span class="streak-pill" id="streakPill" title="Dias seguidos estudando">🔥 0</span>
+        <button type="button" class="icon-btn" id="openTabBtn" title="Abrir em aba cheia" style="display:none;">↗</button>
+        <button type="button" class="icon-btn" id="themeToggleBtn" title="Alternar tema claro/noturno">🌙</button>
+      </div>
+    </header>
+
+    <!-- Main Views -->
+    <main class="main-content">
+
+      <!-- ==================== TAB 1: 140 METAS (10 BLOCOS) ==================== -->
+      <section id="view-metas" class="view-panel active" aria-label="Plano de 140 Metas TRT 23">
+        <div class="hero-card">
+          <div class="hero-top">
+            <div>
+              <div class="hero-eyebrow" id="examCountdownText">Edital 01/2026 • Prova 16/05/2027</div>
+              <h2 class="hero-title" id="heroProgressTitle">0 de 140 metas (1ª L.)</h2>
+            </div>
+            <div class="hero-accuracy">
+              <strong id="heroAccuracyValue">—</strong>
+              <span>acerto geral</span>
+            </div>
+          </div>
+
+          <div class="progress-track" aria-hidden="true">
+            <div class="progress-fill" id="heroProgressBar" style="width: 0%"></div>
+          </div>
+
+          <div class="hero-subrow">
+            <span id="heroBankSummary">Banco oficial: 0 questões • 0 revisadas (REV.)</span>
+            <label class="session-size-pill" title="Quantidade de questões por treino">
+              <span>Questões/treino:</span>
+              <select id="sessionSizeSelect">
+                <option value="10">10</option>
+                <option value="20">20</option>
+                <option value="30" selected>30</option>
+                <option value="50">50</option>
+                <option value="0">Todas</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="hero-actions">
+            <button type="button" class="btn btn-hero-primary" id="trainReadMetasBtn">
+              ⚡ Treinar só o que já li
+            </button>
+            <button type="button" class="btn btn-hero-secondary" id="quickErrorsBtn">
+              🔁 Erros (<span id="heroErrorCount">0</span>)
+            </button>
+          </div>
+        </div>
+
+        <div class="search-controls">
+          <input type="search" id="metaSearchInput" class="input" placeholder="Buscar Dia 005, Art., Súmula, Lei 8.112, férias...">
+          <select id="cargoFilterSelect" class="select" style="width:auto; min-width:130px;">
+            <option value="all" selected>AJAJ + TJAA</option>
+            <option value="AJAJ + TJAA">Só Comuns</option>
+            <option value="AJAJ">Exclusivo AJAJ</option>
+            <option value="TJAA">Exclusivo TJAA</option>
+          </select>
+        </div>
+
+        <div class="filter-bar" id="metaFilterBar">
+          <button type="button" class="chip active" data-filter="block-1">B1 • Const. (10)</button>
+          <button type="button" class="chip" data-filter="all">Todos (140)</button>
+          <button type="button" class="chip" data-filter="block-2">B2 • Trabalho (18)</button>
+          <button type="button" class="chip" data-filter="block-3">B3 • Proc. Trab. (11)</button>
+          <button type="button" class="chip" data-filter="block-4">B4 • Adm. (22)</button>
+          <button type="button" class="chip" data-filter="block-5">B5 • Leg./DH/PcD (15)</button>
+          <button type="button" class="chip" data-filter="block-6">B6 • Arq./Orç. (4)</button>
+          <button type="button" class="chip" data-filter="block-7">B7 • Civil (16)</button>
+          <button type="button" class="chip" data-filter="block-8">B8 • Proc. Civil (19)</button>
+          <button type="button" class="chip" data-filter="block-9">B9 • Previd. (5)</button>
+          <button type="button" class="chip" data-filter="block-10">B10 • Súm./Jur. (20)</button>
+          <button type="button" class="chip" data-filter="custom">🎯 Erros TEC</button>
+          <button type="button" class="chip" data-filter="read">✓ Já Lidas</button>
+        </div>
+
+        <div class="metas-list" id="metasList"></div>
+      </section>
+
+      <!-- ==================== TAB 2: TREINAR (QUIZ) ==================== -->
+      <section id="view-quiz" class="view-panel" aria-label="Sessão de Treino">
+        <div id="quizEmptyState" class="empty-state">
+          <strong>Pronto para treinar?</strong>
+          <p>Marque as metas que já leu na trilha de 140 dias ou digite um assunto que errou no TEC para gerar e treinar o banco de Lei Seca.</p>
+          <div style="margin-top:12px; display:flex; gap:8px; justify-content:center; flex-wrap:wrap;">
+            <button type="button" class="btn btn-primary btn-sm" id="quizGoMetasBtn">Ir para as 140 Metas</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="quizGoPasteBtn">+ Erro do TEC por Assunto</button>
+          </div>
+        </div>
+
+        <div id="quizActiveArea" class="hidden" style="display:flex; flex-direction:column; gap:14px;">
+          <div class="quiz-header">
+            <button type="button" class="btn btn-secondary btn-sm" id="quizExitBtn">← Sair</button>
+            <span class="quiz-session-label" id="quizSessionLabel">Dia 001</span>
+            <span class="quiz-counter" id="quizCounter">1 / 20</span>
+          </div>
+
+          <div class="quiz-progress-bar">
+            <div class="quiz-progress-fill" id="quizProgressFill" style="width: 10%"></div>
+          </div>
+
+          <article class="question-card">
+            <div class="question-meta-row">
+              <div class="question-tags">
+                <span class="badge badge-law" id="qLawBadge">CF/88</span>
+                <span class="badge badge-articles" id="qArticleBadge">Art. 1º</span>
+                <span class="badge badge-custom hidden" id="qSourceTypeBadge">Lei Seca</span>
+              </div>
+              <button type="button" class="bookmark-btn" id="qBookmarkBtn" title="Favoritar questão difícil [F]">☆ Salvar</button>
+            </div>
+
+            <p class="question-statement" id="qStatement"></p>
+
+            <div class="answer-buttons">
+              <button type="button" class="answer-btn btn-certo" id="btnCerto">
+                <span>✓ CERTO</span>
+                <span class="kbd">C</span>
+              </button>
+              <button type="button" class="answer-btn btn-errado" id="btnErrado">
+                <span>✕ ERRADO</span>
+                <span class="kbd">E</span>
+              </button>
+            </div>
+
+            <div id="feedbackBox" class="feedback-box hidden">
+              <div class="feedback-banner">
+                <span id="feedbackHeadline">Acertou!</span>
+                <span class="trap-pill" id="feedbackTrapPill">Literalidade correta</span>
+              </div>
+              <div class="feedback-body">
+                <div id="diffCompareBox" class="diff-compare hidden">
+                  <div class="diff-row">
+                    <span class="diff-label" style="color:var(--danger);">Pegadinha:</span>
+                    <span class="diff-wrong" id="diffWrongText"></span>
+                  </div>
+                  <div class="diff-row">
+                    <span class="diff-label" style="color:var(--success);">Na Lei:</span>
+                    <span class="diff-right" id="diffRightText"></span>
+                  </div>
+                </div>
+
+                <div class="literal-law-box">
+                  <div class="literal-law-title" id="literalLawTitle">Texto Literal Oficial</div>
+                  <p class="literal-law-text" id="literalLawText"></p>
+                  <div style="margin-top:8px;">
+                    <a id="officialSourceLink" class="source-link-footer hidden" href="#" target="_blank" rel="noopener noreferrer">
+                      🔗 Conferir na fonte oficial (.gov.br / .jus.br)
+                    </a>
+                  </div>
+                </div>
+
+                <div id="tipBox" class="tip-box hidden">
+                  <strong>💡 Dica de Prova:</strong> <span id="tipText"></span>
+                </div>
+
+                <div class="next-row">
+                  <button type="button" class="btn btn-primary" id="nextQuestionBtn">
+                    Próxima questão →
+                  </button>
+                </div>
+              </div>
+            </div>
+          </article>
+        </div>
+
+        <div id="quizSummaryArea" class="summary-card hidden">
+          <div class="score-circle">
+            <strong id="summaryPercent">80%</strong>
+            <span>precisão</span>
+          </div>
+          <div>
+            <h2 style="margin:0; font-size:19px;" id="summaryTitle">Treino concluído!</h2>
+            <p style="margin:4px 0 0; font-size:13.5px; color:var(--text-muted);" id="summarySubtitle"></p>
+          </div>
+          <div class="summary-stats">
+            <div class="stat-box">
+              <strong style="color:var(--success);" id="summaryHits">0</strong>
+              <span>Acertos</span>
+            </div>
+            <div class="stat-box">
+              <strong style="color:var(--danger);" id="summaryMisses">0</strong>
+              <span>Erros</span>
+            </div>
+          </div>
+          <div class="toolbar-row" style="justify-content:center; width:100%;">
+            <button type="button" class="btn btn-danger-outline btn-sm hidden" id="retryMissedBtn">
+              🔁 Refazer só as que errei
+            </button>
+            <button type="button" class="btn btn-primary btn-sm" id="retrySessionBtn">
+              🔄 Treinar novamente
+            </button>
+            <button type="button" class="btn btn-secondary btn-sm" id="summaryBackMetasBtn">
+              ← Voltar às Metas
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 3: ERROS DO TEC (AUTOMÁTICO POR ASSUNTO + EXPANSÃO) ==================== -->
+      <section id="view-paste" class="view-panel" aria-label="Erros do TEC por Assunto">
+        <!-- Bloco A: Busca Automática por Assunto -->
+        <div class="card">
+          <div>
+            <h2 class="card-title">🎯 Erros do TEC — Busca Automática de Lei Seca</h2>
+            <p class="card-desc">
+              Digite <strong>apenas o assunto que você errou no TEC</strong> (ex.: <em>estabilidade gestante</em>, <em>improbidade</em>, <em>férias</em>, <em>mandado de segurança</em>, <em>LRF</em>, <em>aviso prévio</em>, <em>ADI</em>, <em>OJ 394</em>). A plataforma localiza automaticamente a lei seca/súmulas oficiais correspondentes e cria seu caderno permanente de revisão!
+            </p>
+          </div>
+
+          <div class="field">
+            <label for="tecTopicInput">Qual assunto você errou no TEC?</label>
+            <input type="text" id="tecTopicInput" class="input" placeholder="Ex.: estabilidade gestante, férias, improbidade, cláusula pétrea, LRF, Súmula 331...">
+          </div>
+
+          <div class="official-links-bar" id="tecQuickSuggestions">
+            <button type="button" class="official-link-pill" data-topic="improbidade">Improbidade (LIA)</button>
+            <button type="button" class="official-link-pill" data-topic="ferias">Férias (CLT)</button>
+            <button type="button" class="official-link-pill" data-topic="gestante">Gestante / Súmula 244</button>
+            <button type="button" class="official-link-pill" data-topic="mandado seguranca">Mandado de Segurança</button>
+            <button type="button" class="official-link-pill" data-topic="lrf">LRF (TJAA)</button>
+            <button type="button" class="official-link-pill" data-topic="adi adpf">ADI / ADPF</button>
+            <button type="button" class="official-link-pill" data-topic="recursos trabalhistas">Recursos Trabalhistas</button>
+          </div>
+
+          <div id="autoMatchBox" class="auto-match-box hidden">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+              <strong id="autoMatchHeadline" style="font-size:14px;"></strong>
+              <span class="badge badge-law" id="autoMatchCountBadge"></span>
+            </div>
+            <div class="match-chips" id="autoMatchMetasChips"></div>
+            <div style="font-size:12.5px; color:var(--text-secondary);" id="autoMatchDesc"></div>
+            <div class="toolbar-row">
+              <button type="button" class="btn btn-primary btn-sm" style="flex:1;" id="autoCreateTecBtn">
+                ⚡ Salvar Erro do TEC no Banco e Treinar
+              </button>
+              <a id="autoMatchOfficialLink" class="btn btn-secondary btn-sm hidden" href="#" target="_blank" rel="noopener noreferrer">
+                📖 Abrir Fonte Oficial ↗
+              </a>
+            </div>
+          </div>
+        </div>
+
+        <div class="divider-label">OU AMPLIE O BANCO DE QUALQUER META COM TEXTO OFICIAL</div>
+
+        <!-- Bloco B: Ampliar banco colando artigos/súmulas oficiais -->
+        <div class="card">
+          <div>
+            <h3 class="card-title">✂️ Ampliar Banco com Lei Seca / Súmula Oficial</h3>
+            <p class="card-desc">
+              Quer adicionar artigos específicos do Planalto, Regimento Interno TRT-23 ou Súmulas a uma meta do seu plano? Escolha a meta de destino (ou crie um novo Caderno de Erro TEC) e cole o texto literal oficial.
+            </p>
+          </div>
+
+          <div class="official-links-bar">
+            <a class="official-link-pill" href="https://www.planalto.gov.br/ccivil_03/constituicao/constituicao.htm" target="_blank" rel="noopener noreferrer">Planalto CF/88 ↗</a>
+            <a class="official-link-pill" href="https://www.planalto.gov.br/ccivil_03/decreto-lei/del5452.htm" target="_blank" rel="noopener noreferrer">CLT ↗</a>
+            <a class="official-link-pill" href="https://www.planalto.gov.br/ccivil_03/leis/l8112cons.htm" target="_blank" rel="noopener noreferrer">Lei 8.112 ↗</a>
+            <a class="official-link-pill" href="https://www.tst.jus.br/sumulas" target="_blank" rel="noopener noreferrer">TST Súmulas/OJs ↗</a>
+            <a class="official-link-pill" href="https://portal.trt23.jus.br/portal/jurisprudencia/sumulas" target="_blank" rel="noopener noreferrer">TRT-23 Súmulas ↗</a>
+            <a class="official-link-pill" href="https://portal.trt23.jus.br/portal/regimento-interno" target="_blank" rel="noopener noreferrer">RI TRT-23 ↗</a>
+            <a class="official-link-pill" href="https://portal.stf.jus.br/textos/verTexto.asp?servico=jurisprudenciaSumulaVinculante" target="_blank" rel="noopener noreferrer">STF SV ↗</a>
+          </div>
+
+          <div class="toolbar-row">
+            <button type="button" class="btn btn-primary btn-sm hidden" id="captureTabBtn">
+              📋 Capturar seleção da aba
+            </button>
+            <button type="button" class="btn btn-secondary btn-sm" id="loadSampleBtn">
+              ✨ Testar exemplo (Súmula + CLT)
+            </button>
+            <button type="button" class="btn btn-secondary btn-sm" id="clearPasteBtn">
+              Limpar
+            </button>
+          </div>
+
+          <div class="form-grid">
+            <div class="field">
+              <label for="pasteTargetMeta">Onde salvar as questões?</label>
+              <select id="pasteTargetMeta" class="select">
+                <option value="__new__">Criar novo Caderno em Erros do TEC</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="pasteSourceType">Tipo de Fonte Oficial</label>
+              <select id="pasteSourceType" class="select">
+                <option value="Lei Seca" selected>Lei Seca (Planalto)</option>
+                <option value="Súmula TST">Súmula do TST</option>
+                <option value="OJ TST">OJ do TST</option>
+                <option value="Jurisprudência TRT-23">Regimento / Súmula TRT-23</option>
+                <option value="Súmula STF/STJ">Súmula STF / STJ</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-grid" id="newMetaFieldsRow">
+            <div class="field">
+              <label for="pasteMetaTitle">Nome do Assunto (Erro TEC)</label>
+              <input type="text" id="pasteMetaTitle" class="input" placeholder="Ex: RI TRT-23 — Quóruns do Pleno">
+            </div>
+            <div class="field">
+              <label for="pasteLawName">Norma / Referência</label>
+              <input type="text" id="pasteLawName" class="input" placeholder="Ex: Regimento Interno TRT-23">
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="pasteTextarea">Cole o texto literal oficial (Art., §, incisos, Súmula nº, OJ nº, Tese Prevalecente)</label>
+            <textarea id="pasteTextarea" class="textarea" placeholder="Cole os artigos oficiais aqui para ampliar o banco permanente de questões..."></textarea>
+          </div>
+
+          <div id="livePreviewBar" class="live-preview-bar hidden">
+            <span id="livePreviewText">0 dispositivos detectados</span>
+          </div>
+
+          <div class="toolbar-row">
+            <button type="button" class="btn btn-primary" style="flex:1;" id="generateAndSaveBtn">
+              💾 Salvar no Banco e Treinar
+            </button>
+            <button type="button" class="btn btn-secondary" style="flex:1;" id="generateAndTrainBtn">
+              ⚡ Só Treinar Agora
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 4: RADAR DIÁRIO OFICIAL ==================== -->
+      <section id="view-radar" class="view-panel" aria-label="Radar Diário Oficial TRT 23">
+        <div class="card">
+          <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; flex-wrap:wrap;">
+            <div>
+              <h2 class="card-title">📡 Radar Diário Oficial — TRT 23</h2>
+              <p class="card-desc">
+                Monitora <strong>exclusivamente fontes oficiais</strong> (Planalto, TST, TRT-23, STF e STJ) todos os dias às 07h automaticamente via GitHub Actions.
+              </p>
+            </div>
+            <span class="badge badge-law" id="radarLastCheckBadge">Verificando...</span>
+          </div>
+
+          <div style="font-size:13px; font-weight:800; color:var(--text-secondary); margin-top:4px;">
+            Atualizações Legislativas e Jurisprudenciais Relevantes
+          </div>
+          <div id="radarAlertsList" style="display:flex; flex-direction:column; gap:10px;"></div>
+        </div>
+
+        <div class="card">
+          <h3 class="card-title">🏛️ Fontes Oficiais Monitoradas Diariamente</h3>
+          <p class="card-desc">Clique para abrir diretamente o portal oficial (.gov.br / .jus.br).</p>
+          <div id="radarSourcesList" class="radar-status-grid"></div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 5: REVISÃO & CONFIGURAÇÕES ==================== -->
+      <section id="view-review" class="view-panel" aria-label="Revisão e Estatísticas">
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-value" id="kpiAnswered">0</div>
+            <div class="kpi-label">Respondidas</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-value" id="kpiAccuracy" style="color:var(--success);">0%</div>
+            <div class="kpi-label">Taxa de acerto</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-value" id="kpiErrors" style="color:var(--danger);">0</div>
+            <div class="kpi-label">Caderno de Erros</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-value" id="kpiBookmarks" style="color:var(--warning);">0</div>
+            <div class="kpi-label">Favoritas ⭐</div>
+          </div>
+        </div>
+
+        <div class="subtabs" id="reviewSubtabs">
+          <button type="button" class="subtab-btn active" data-subtab="errors">Caderno de Erros</button>
+          <button type="button" class="subtab-btn" data-subtab="bookmarks">Favoritas ⭐</button>
+          <button type="button" class="subtab-btn" data-subtab="settings">Configurações</button>
+        </div>
+
+        <div id="subtab-errors" style="display:flex; flex-direction:column; gap:10px;">
+          <button type="button" class="btn btn-primary" id="trainAllErrorsBtn">
+            🔁 Treinar Caderno de Erros
+          </button>
+          <div class="review-list" id="errorsList"></div>
+        </div>
+
+        <div id="subtab-bookmarks" class="hidden" style="display:flex; flex-direction:column; gap:10px;">
+          <button type="button" class="btn btn-primary" id="trainBookmarksBtn">
+            ⭐ Treinar Favoritas
+          </button>
+          <div class="review-list" id="bookmarksList"></div>
+        </div>
+
+        <div id="subtab-settings" class="hidden">
+          <div class="card">
+            <h3 class="card-title">Preferências & Sincronização (Celular ↔ PC)</h3>
+            <div class="setting-row">
+              <div>
+                <strong>Modo Noturno</strong>
+                <div class="card-desc">Mais conforto para ler lei seca à noite</div>
+              </div>
+              <button type="button" class="btn btn-secondary btn-sm" id="settingsThemeBtn">Alternar</button>
+            </div>
+            <div class="setting-row">
+              <div>
+                <strong>Expandir banco automaticamente (variações literais)</strong>
+                <div class="card-desc">Dobra o banco de cada assunto gerando versões Certo × Pegadinha sobre a mesma literalidade oficial</div>
+              </div>
+              <input type="checkbox" id="expandVariantsCheckbox" checked style="width:18px; height:18px; accent-color:var(--primary);">
+            </div>
+            <div class="setting-row">
+              <div>
+                <strong>Ocultar nº do artigo/súmula antes de responder</strong>
+                <div class="card-desc">Modo simulado: revela a referência só no gabarito</div>
+              </div>
+              <input type="checkbox" id="hideArticleCheckbox" style="width:18px; height:18px; accent-color:var(--primary);">
+            </div>
+            <div class="setting-row">
+              <div>
+                <strong>Exportar / Importar Backup (JSON)</strong>
+                <div class="card-desc">Sincronize metas lidas (1ª L./REV.), bancos ampliados e Erros do TEC entre celular e PC</div>
+              </div>
+              <div style="display:flex; gap:6px;">
+                <button type="button" class="btn btn-secondary btn-sm" id="exportBackupBtn">Exportar</button>
+                <button type="button" class="btn btn-secondary btn-sm" id="importBackupBtn">Importar</button>
+                <input type="file" id="importFileInput" accept=".json,application/json" class="hidden">
+              </div>
+            </div>
+            <div class="setting-row">
+              <div>
+                <strong style="color:var(--danger);">Resetar progresso de acertos</strong>
+                <div class="card-desc">Mantém seus Erros do TEC e bancos ampliados, mas limpa estatísticas</div>
+              </div>
+              <button type="button" class="btn btn-danger-outline btn-sm" id="resetProgressBtn">Resetar</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Bottom Navigation -->
+    <nav class="bottom-nav" aria-label="Navegação principal">
+      <div class="bottom-nav-inner">
+        <button type="button" class="nav-item active" data-tab="metas">
+          <span class="nav-icon">📚</span>
+          <span>Metas</span>
+        </button>
+        <button type="button" class="nav-item" data-tab="quiz">
+          <span class="nav-icon">⚡</span>
+          <span>Treinar</span>
+        </button>
+        <button type="button" class="nav-item" data-tab="paste">
+          <span class="nav-icon">➕</span>
+          <span>Erros TEC</span>
+        </button>
+        <button type="button" class="nav-item" data-tab="radar">
+          <span class="nav-icon">📡</span>
+          <span>Radar</span>
+        </button>
+        <button type="button" class="nav-item" data-tab="review">
+          <span class="nav-icon">🎯</span>
+          <span>Revisão</span>
+          <span class="nav-badge hidden" id="navErrorBadge">0</span>
+        </button>
+      </div>
+    </nav>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script defer src="js/plan-140.js"></script>
+  <script defer src="js/cf88-data.js"></script>
+  <script defer src="js/bank-bloco1.js"></script>
+  <script defer src="js/bank-blocos2a5.js"></script>
+  <script defer src="js/bank-blocos6a10.js"></script>
+  <script defer src="js/generator.js"></script>
+  <script defer src="js/storage.js"></script>
+  <script defer src="js/app.js"></script>
+</body>
+</html>

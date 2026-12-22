@@ -1,0 +1,65 @@
+name: Radar Diário Oficial TRT 23 & Deploy Link
+
+on:
+  schedule:
+    # Roda TODOS OS DIAS às 07:00 no horário de Brasília (10:00 UTC)
+    - cron: '0 10 * * *'
+  workflow_dispatch:
+  push:
+    branches: ['main']
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: 'pages-and-radar'
+  cancel-in-progress: false
+
+jobs:
+  check-official-updates:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar repositório
+        uses: actions/checkout@v4
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Consultar fontes oficiais (.gov.br e .jus.br)
+        run: python3 scripts/check_updates.py
+
+      - name: Salvar atualização do Radar (se houver)
+        run: |
+          git config user.name "Radar Oficial TRT 23"
+          git config user.email "radar-bot@users.noreply.github.com"
+          git add data/updates.json data/updates_state.json
+          if ! git diff --cached --quiet; then
+            git commit -m "radar: atualização diária oficial $(date -u +'%Y-%m-%d')"
+            git push
+          fi
+
+  deploy-link:
+    needs: check-official-updates
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Baixar versão atualizada
+        uses: actions/checkout@v4
+
+      - name: Configurar GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Empacotar site estático
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: '.'
+
+      - name: Publicar Link (PC e Celular)
+        id: deployment
+        uses: actions/deploy-pages@v4
