@@ -18,6 +18,7 @@
     bookmarks: [],          // string[] of question IDs
     customMetas: [],        // Meta[] (inclui Cadernos de Erros do TEC)
     customQuestions: [],    // Question[] (banco expansível do usuário por assunto/meta)
+    activeSession: null,    // { title, mode, metaId, questionIds, index, hits, misses, missedIds, updatedAt }
     streak: {
       count: 0,
       lastStudyDate: null // 'YYYY-MM-DD'
@@ -51,6 +52,9 @@
       bookmarks: Array.isArray(raw.bookmarks) ? raw.bookmarks : [],
       customMetas: Array.isArray(raw.customMetas) ? raw.customMetas : [],
       customQuestions: Array.isArray(raw.customQuestions) ? raw.customQuestions : [],
+      activeSession: raw.activeSession && typeof raw.activeSession === 'object' && Array.isArray(raw.activeSession.questionIds)
+        ? raw.activeSession
+        : null,
       streak: raw.streak && typeof raw.streak === 'object'
         ? { count: Number(raw.streak.count) || 0, lastStudyDate: raw.streak.lastStudyDate || null }
         : base.streak,

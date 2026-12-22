@@ -3,7 +3,7 @@
    Garante que iPhone e PC recebam atualizações imediatas quando online
    ========================================================================== */
 
-const CACHE_NAME = 'lei-seca-trt23-v5';
+const CACHE_NAME = 'lei-seca-trt23-v6';
 const ASSETS = [
   './',
   './index.html',

@@ -228,6 +228,10 @@ Art. 775. Os prazos estabelecidos neste Título serão contados em dias úteis, 
       if (res && res.synced && res.state) {
         appState.data = res.state;
         appState.expandedVariantCache = null;
+        // Se não estiver no meio de uma questão aberta, atualiza a sessão em RAM com a da nuvem
+        if (appState.activeTab !== 'quiz') {
+          appState.session = null;
+        }
         await Storage.saveState(appState.data);
         appState.syncStatus = 'synced';
         appState.lastSyncAt = res.syncedAt || Date.now();
@@ -426,6 +430,7 @@ Art. 775. Os prazos estabelecidos neste Título serão contados em dias úteis, 
     $('heroBankSummary').textContent = `Banco: ${totalBankCount} questões oficiais • ${planReviewedCount} revisadas (REV.)`;
     $('sessionSizeSelect').value = String(appState.data.settings.sessionSize);
 
+    renderResumeBanner();
     renderHeaderIndicators();
 
     const queryNorm = normalizeText(appState.searchQuery.trim());
@@ -475,6 +480,15 @@ Art. 775. Os prazos estabelecidos neste Título serão contados em dias úteis, 
         const st = appState.data.questionStats[q.id];
         return st && st.lastResult === true;
       }).length;
+      const remaining = Math.max(0, qs.length - mastered);
+      const hasPausedHere = appState.data.activeSession &&
+        appState.data.activeSession.metaId === meta.id &&
+        appState.data.activeSession.index < appState.data.activeSession.questionIds.length;
+      const trainBtnLabel = hasPausedHere
+        ? `▶️ Continuar (${appState.data.activeSession.index + 1}/${appState.data.activeSession.questionIds.length})`
+        : (remaining > 0 && mastered > 0
+          ? `⚡ Continuar (${remaining} rest.)`
+          : (remaining === 0 && qs.length > 0 ? `🔄 Revisar (${qs.length})` : `⚡ Treinar (${qs.length})`));
       const masteryPct = qs.length > 0 ? Math.round((mastered / qs.length) * 100) : 0;
 
       const card = document.createElement('article');
@@ -529,7 +543,7 @@ Art. 775. Os prazos estabelecidos neste Título serão contados em dias úteis, 
             ${officialLinkHtml}
             ${expandBtnHtml}
             <button type="button" class="btn btn-primary btn-sm" data-action="train-meta" data-meta-id="${escapeHtml(meta.id)}">
-              ⚡ Treinar (${qs.length})
+              ${trainBtnLabel}
             </button>
           </div>
         </div>
@@ -599,6 +613,66 @@ Art. 775. Os prazos estabelecidos neste Título serão contados em dias úteis, 
     showToast('Caderno de Erro do TEC removido.');
   }
 
+  function renderResumeBanner() {
+    const banner = $('resumeBanner');
+    if (!banner) return;
+    const saved = appState.data && appState.data.activeSession;
+    if (!saved || !Array.isArray(saved.questionIds) || saved.index >= saved.questionIds.length) {
+      banner.classList.add('hidden');
+      return;
+    }
+    banner.classList.remove('hidden');
+    $('resumeBannerTitle').textContent = `▶️ Continuar: ${saved.title}`;
+    $('resumeBannerSubtitle').textContent = `Questão ${saved.index + 1} de ${saved.questionIds.length} • ${saved.hits || 0} acertos / ${saved.misses || 0} erros`;
+  }
+
+  function restoreSavedSessionIfAny() {
+    const saved = appState.data && appState.data.activeSession;
+    if (!saved || !Array.isArray(saved.questionIds) || saved.index >= saved.questionIds.length) {
+      return false;
+    }
+    const qs = saved.questionIds.map(id => getQuestionById(id)).filter(Boolean);
+    if (qs.length === 0 || saved.index >= qs.length) return false;
+    const missedQs = (saved.missedIds || []).map(id => getQuestionById(id)).filter(Boolean);
+    appState.session = {
+      title: saved.title,
+      mode: saved.mode,
+      metaId: saved.metaId || null,
+      questions: qs,
+      index: saved.index,
+      answered: false,
+      hits: saved.hits || 0,
+      misses: saved.misses || 0,
+      missedQuestions: missedQs
+    };
+    return true;
+  }
+
+  function saveActiveSessionSnapshot() {
+    const s = appState.session;
+    if (!s || s.index >= s.questions.length) {
+      appState.data.activeSession = null;
+      return;
+    }
+    // Se já respondeu a questão atual, salva apontando para a PRÓXIMA questão para nunca repetir!
+    const nextIdx = s.answered ? s.index + 1 : s.index;
+    if (nextIdx >= s.questions.length) {
+      appState.data.activeSession = null;
+      return;
+    }
+    appState.data.activeSession = {
+      title: s.title,
+      mode: s.mode,
+      metaId: s.metaId || null,
+      questionIds: s.questions.map(q => q.id),
+      index: nextIdx,
+      hits: s.hits,
+      misses: s.misses,
+      missedIds: s.missedQuestions.map(q => q.id),
+      updatedAt: Date.now()
+    };
+  }
+
   function startTrainReadMetas() {
     const readIds = Object.keys(appState.data.completedMetas);
     if (readIds.length === 0) {
@@ -607,13 +681,35 @@ Art. 775. Os prazos estabelecidos neste Título serão contados em dias úteis, 
       return;
     }
 
+    // Se já tem uma sessão "read-metas" em andamento, retoma exatamente de onde parou!
+    const saved = appState.data.activeSession;
+    if (saved && saved.mode === 'read-metas' && saved.index < saved.questionIds.length) {
+      if (restoreSavedSessionIfAny()) {
+        showToast(`▶️ Retomando da questão ${appState.session.index + 1}/${appState.session.questions.length}!`);
+        switchTab('quiz');
+        return;
+      }
+    }
+
     const pool = getAllQuestions().filter(q => Boolean(appState.data.completedMetas[q.metaId]));
     if (pool.length === 0) {
       showToast('Nenhuma questão encontrada nas metas marcadas.');
       return;
     }
 
-    const prioritized = pool.slice().sort((a, b) => {
+    // Filtra SOMENTE inéditas + erradas (pula as que você já acertou!)
+    const pendingPool = pool.filter(q => {
+      const st = appState.data.questionStats[q.id];
+      return !st || st.lastResult !== true;
+    });
+
+    const sourcePool = pendingPool.length > 0 ? pendingPool : pool;
+    const isFullReview = pendingPool.length === 0;
+    if (isFullReview) {
+      showToast('🏆 Você já dominou 100% das metas lidas! Iniciando revisão geral.');
+    }
+
+    const prioritized = sourcePool.slice().sort((a, b) => {
       const sa = appState.data.questionStats[a.id];
       const sb = appState.data.questionStats[b.id];
       const scoreA = !sa ? 1 : (sa.lastResult === false ? 0 : 2);
@@ -626,6 +722,7 @@ Art. 775. Os prazos estabelecidos neste Título serão contados em dias úteis, 
     startQuizSession({
       title: `O que já li (${readIds.length} ${readIds.length === 1 ? 'meta' : 'metas'})`,
       mode: 'read-metas',
+      metaId: null,
       questions: chosen
     });
   }
@@ -633,23 +730,52 @@ Art. 775. Os prazos estabelecidos neste Título serão contados em dias úteis, 
   function startMetaSession(metaId) {
     const meta = getAllMetas().find(m => m.id === metaId);
     if (!meta) return;
-    const qs = applySessionLimit(shuffle(getQuestionsForMeta(metaId)));
-    if (qs.length === 0) {
+
+    // Se já há uma sessão pausada dessa MESMA meta, retoma exatamente de onde parou!
+    const saved = appState.data.activeSession;
+    if (saved && saved.metaId === metaId && saved.index < saved.questionIds.length) {
+      if (restoreSavedSessionIfAny()) {
+        showToast(`▶️ Retomando ${meta.code || meta.law} na questão ${appState.session.index + 1}/${appState.session.questions.length}!`);
+        switchTab('quiz');
+        return;
+      }
+    }
+
+    const allMetaQs = getQuestionsForMeta(metaId);
+    if (allMetaQs.length === 0) {
       showToast('Esta meta ainda não possui questões no banco. Use "➕ Banco" para adicionar!');
       return;
     }
+
+    // Pula as já acertadas — mostra somente as inéditas + erradas!
+    const pendingQs = allMetaQs.filter(q => {
+      const st = appState.data.questionStats[q.id];
+      return !st || st.lastResult !== true;
+    });
+
+    let targetPool = pendingQs;
+    if (pendingQs.length === 0) {
+      targetPool = allMetaQs;
+      showToast(`🏆 Você já concluiu todas de ${meta.code || meta.law}! Iniciando revisão completa.`);
+    } else if (pendingQs.length < allMetaQs.length) {
+      showToast(`Continuando: ${pendingQs.length} questão(ões) restante(s) nesta meta!`);
+    }
+
+    const qs = applySessionLimit(shuffle(targetPool));
     startQuizSession({
       title: `${meta.code || 'Erro TEC'} • ${meta.law}`,
       mode: 'meta',
+      metaId,
       questions: qs
     });
   }
 
   /* ---------- TAB 2: QUIZ ENGINE ---------- */
-  function startQuizSession({ title, mode, questions }) {
+  function startQuizSession({ title, mode, metaId, questions }) {
     appState.session = {
       title,
       mode,
+      metaId: metaId || null,
       questions: questions.slice(),
       index: 0,
       answered: false,
@@ -657,10 +783,15 @@ Art. 775. Os prazos estabelecidos neste Título serão contados em dias úteis, 
       misses: 0,
       missedQuestions: []
     };
+    saveActiveSessionSnapshot();
+    persist();
     switchTab('quiz');
   }
 
   function renderQuizView() {
+    if (!appState.session) {
+      restoreSavedSessionIfAny();
+    }
     const s = appState.session;
     if (!s || s.questions.length === 0) {
       $('quizEmptyState').classList.remove('hidden');
@@ -792,6 +923,7 @@ Art. 775. Os prazos estabelecidos neste Título serão contados em dias úteis, 
       appState.data.errorNotebook.splice(errIdx, 1);
     }
 
+    saveActiveSessionSnapshot();
     await persist();
     renderHeaderIndicators();
 
@@ -850,6 +982,8 @@ Art. 775. Os prazos estabelecidos neste Título serão contados em dias úteis, 
     if (!s || !s.answered) return;
     s.index += 1;
     s.answered = false;
+    saveActiveSessionSnapshot();
+    persist();
     renderQuizView();
   }
 
@@ -1399,6 +1533,18 @@ Art. 775. Os prazos estabelecidos neste Título serão contados em dias úteis, 
 
     $('trainReadMetasBtn').addEventListener('click', startTrainReadMetas);
     $('quickErrorsBtn').addEventListener('click', startErrorsSession);
+    $('resumeSessionBtn').addEventListener('click', () => {
+      if (restoreSavedSessionIfAny()) {
+        switchTab('quiz');
+      }
+    });
+    $('discardSessionBtn').addEventListener('click', async () => {
+      appState.session = null;
+      appState.data.activeSession = null;
+      await persist();
+      renderMetas();
+      showToast('Sessão encerrada (suas questões já acertadas continuam salvas!).');
+    });
 
     $('sessionSizeSelect').addEventListener('change', async (e) => {
       appState.data.settings.sessionSize = Number(e.target.value);
@@ -1549,6 +1695,8 @@ Art. 775. Os prazos estabelecidos neste Título serão contados em dias úteis, 
       appState.data.errorNotebook = [];
       appState.data.completedMetas = {};
       appState.data.reviewedMetas = {};
+      appState.data.activeSession = null;
+      appState.session = null;
       appState.data.streak = { count: 0, lastStudyDate: null };
       await persist();
       renderReview();

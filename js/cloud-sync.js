@@ -193,6 +193,17 @@
     merged.errorNotebook = Array.from(new Set([...L.errorNotebook, ...R.errorNotebook]));
     merged.bookmarks = Array.from(new Set([...L.bookmarks, ...R.bookmarks]));
 
+    // 4.5) Sessão de treino ativa (mantém a mais recentemente atualizada entre PC e iPhone)
+    const lSessTs = (L.activeSession && Number(L.activeSession.updatedAt)) || 0;
+    const rSessTs = (R.activeSession && Number(R.activeSession.updatedAt)) || 0;
+    if (lSessTs === 0 && rSessTs === 0) {
+      merged.activeSession = null;
+    } else if (lSessTs >= rSessTs) {
+      merged.activeSession = L.activeSession;
+    } else {
+      merged.activeSession = R.activeSession;
+    }
+
     // 5) Streak
     if ((R.streak.lastStudyDate || '') > (L.streak.lastStudyDate || '')) {
       merged.streak = {

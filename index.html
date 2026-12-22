@@ -75,6 +75,17 @@
           </div>
         </div>
 
+        <div id="resumeBanner" class="auto-match-box hidden" style="flex-direction:row; align-items:center; justify-content:space-between; flex-wrap:wrap;">
+          <div style="min-width:180px; flex:1;">
+            <strong style="font-size:13.5px;" id="resumeBannerTitle">▶️ Treino em andamento</strong>
+            <div style="font-size:12px; color:var(--text-secondary);" id="resumeBannerSubtitle"></div>
+          </div>
+          <div style="display:flex; gap:6px;">
+            <button type="button" class="btn btn-primary btn-sm" id="resumeSessionBtn">▶️ Continuar</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="discardSessionBtn" title="Encerrar sessão atual">✕</button>
+          </div>
+        </div>
+
         <div class="search-controls">
           <input type="search" id="metaSearchInput" class="input" placeholder="Buscar Dia 005, Art., Súmula, Lei 8.112, férias...">
           <select id="cargoFilterSelect" class="select" style="width:auto; min-width:130px;">
