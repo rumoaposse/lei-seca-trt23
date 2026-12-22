@@ -823,26 +823,100 @@
   }
 
   /**
-   * Expande o banco APENAS com variações cirúrgicas de Nível Superior FCC
-   * sobre a literalidade oficial já existente (zero inversões óbvias!).
+   * Gera até `maxTraps` pegadinhas cirúrgicas DISTINTAS sobre o mesmo dispositivo oficial
+   * (ex.: 1 alterando o prazo, 1 suprimindo a exceção, 1 trocando o instituto irmão).
+   */
+  function createMultipleTraps(body, maxTraps) {
+    const limit = maxTraps || 2;
+    const results = [];
+    const usedStmts = new Set([body.toLowerCase().trim()]);
+    const usedRuleIndexes = new Set();
+
+    for (let prio = 1; prio <= 3 && results.length < limit; prio++) {
+      for (let i = 0; i < FCC_TRAP_RULES.length && results.length < limit; i++) {
+        const rule = FCC_TRAP_RULES[i];
+        if (rule.priority !== prio || usedRuleIndexes.has(i)) continue;
+        const m = body.match(rule.regex);
+        if (!m) continue;
+
+        const originalText = m[0];
+        let replacementText = typeof rule.replace === 'function'
+          ? rule.replace(...m)
+          : rule.replace;
+        replacementText = preserveCase(originalText, replacementText);
+        const mutatedStatement = body.replace(rule.regex, replacementText);
+        const key = mutatedStatement.toLowerCase().trim();
+
+        if (mutatedStatement !== body && !usedStmts.has(key)) {
+          usedStmts.add(key);
+          usedRuleIndexes.add(i);
+          results.push({
+            statement: mutatedStatement,
+            trapType: rule.trapType,
+            wrongSnippet: replacementText,
+            correctSnippet: originalText,
+            tip: rule.tip
+          });
+        }
+      }
+    }
+    return results;
+  }
+
+  /**
+   * Expande o banco APENAS com múltiplas variações cirúrgicas de Nível Superior FCC
+   * sobre a literalidade oficial já existente (até 2 pegadinhas distintas por dispositivo).
    */
   function expandBankVariants(baseQuestions, targetMetaId, labelLaw) {
     const extras = [];
     const seenStmts = new Set(baseQuestions.map(q => (q.statement || '').toLowerCase().trim()));
 
     baseQuestions.forEach((q, idx) => {
-      if (!q.literalText || q.literalText.length < 40) return;
-      const cleanBody = q.literalText
+      const sourceText = q.literalText && q.literalText.length >= 40 ? q.literalText : q.statement;
+      if (!sourceText || sourceText.length < 40) return;
+
+      const cleanBody = sourceText
         .replace(/^[^.:—-]+(?:Art\.?|Súmula|OJ|SV|Tema|Lei|CF\/88|CLT|CPC|CC|LINDB|Resolu[çc][ãa]o)[^.:—-]*[.:—-]\s*/i, '')
         .trim();
-      if (cleanBody.length < 38) return;
+      if (cleanBody.length < 36) return;
 
-      if (q.answer === true) {
-        const mutated = createTrapMutation(ensureSentence(cleanBody));
-        if (mutated && !seenStmts.has(mutated.statement.toLowerCase().trim())) {
-          seenStmts.add(mutated.statement.toLowerCase().trim());
+      const sentenceBody = ensureSentence(cleanBody);
+
+      // 1) Se a questão original for ERRADA, gera também a versão fiel (CERTO) da literalidade
+      if (q.answer === false) {
+        const litKey = sentenceBody.toLowerCase().trim();
+        if (!seenStmts.has(litKey)) {
+          seenStmts.add(litKey);
           extras.push({
-            id: `fcc-e-${q.id}-${idx}`,
+            id: `fcc-c-${q.id}-${idx}`,
+            metaId: targetMetaId || q.metaId,
+            law: labelLaw || q.law,
+            block: q.block,
+            discipline: q.discipline,
+            sourceType: q.sourceType || 'Lei Seca',
+            sourceUrl: q.sourceUrl || '',
+            articleRef: q.articleRef,
+            statement: sentenceBody,
+            answer: true,
+            level: 'Nível Superior FCC',
+            trapType: 'Literalidade fiel (Nível Superior)',
+            wrongSnippet: '',
+            correctSnippet: q.correctSnippet || '',
+            literalText: q.literalText,
+            tip: q.tip || 'Assertiva rigorosamente fiel ao texto oficial vigente.',
+            isGenerated: true
+          });
+        }
+      }
+
+      // 2) Gera até 2 pegadinhas cirúrgicas distintas sobre o dispositivo oficial (tanto para base CERTO quanto ERRADO)
+      const traps = createMultipleTraps(sentenceBody, 2);
+      traps.forEach((mutated, tIdx) => {
+        const key = mutated.statement.toLowerCase().trim();
+        if (!seenStmts.has(key)) {
+          seenStmts.add(key);
+          extras.push({
+            id: `fcc-e-${q.id}-${idx}-${tIdx}`,
             metaId: targetMetaId || q.metaId,
             law: labelLaw || q.law,
             block: q.block,
@@ -861,31 +935,7 @@
             isGenerated: true
           });
         }
-      } else {
-        const literalStmt = ensureSentence(cleanBody);
-        if (!seenStmts.has(literalStmt.toLowerCase().trim())) {
-          seenStmts.add(literalStmt.toLowerCase().trim());
-          extras.push({
-            id: `fcc-c-${q.id}-${idx}`,
-            metaId: targetMetaId || q.metaId,
-            law: labelLaw || q.law,
-            block: q.block,
-            discipline: q.discipline,
-            sourceType: q.sourceType || 'Lei Seca',
-            sourceUrl: q.sourceUrl || '',
-            articleRef: q.articleRef,
-            statement: literalStmt,
-            answer: true,
-            level: 'Nível Superior FCC',
-            trapType: 'Literalidade fiel (Nível Superior)',
-            wrongSnippet: '',
-            correctSnippet: q.correctSnippet || '',
-            literalText: q.literalText,
-            tip: q.tip || 'Assertiva rigorosamente fiel ao texto oficial vigente.',
-            isGenerated: true
-          });
-        }
-      }
+      });
     });
 
     return extras;
@@ -896,6 +946,7 @@
     cleanLegalNoise,
     parseLegalProvisions,
     createTrapMutation,
+    createMultipleTraps,
     generateQuestionsFromText,
     analyzeLegalText,
     expandBankVariants

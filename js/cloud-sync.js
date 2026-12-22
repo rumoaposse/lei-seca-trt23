@@ -171,10 +171,14 @@
       else if (rs && !ls) merged.questionStats[qid] = rs;
       else {
         const useLocal = (ls.lastAt || 0) >= (rs.lastAt || 0);
+        const winner = useLocal ? ls : rs;
         merged.questionStats[qid] = {
           correct: Math.max(ls.correct || 0, rs.correct || 0),
           wrong: Math.max(ls.wrong || 0, rs.wrong || 0),
-          lastResult: useLocal ? ls.lastResult : rs.lastResult,
+          streak: typeof winner.streak === 'number' ? winner.streak : (winner.lastResult ? 1 : 0),
+          intervalDays: typeof winner.intervalDays === 'number' ? winner.intervalDays : (winner.lastResult ? 3 : 1),
+          nextReviewAt: Number(winner.nextReviewAt) || 0,
+          lastResult: winner.lastResult,
           lastAt: Math.max(ls.lastAt || 0, rs.lastAt || 0)
         };
       }

@@ -66,11 +66,14 @@
           </div>
 
           <div class="hero-actions">
-            <button type="button" class="btn btn-hero-primary" id="trainReadMetasBtn">
-              ⚡ Treinar só o que já li
+            <button type="button" class="btn btn-hero-primary" id="dailySrsBtn">
+              🧠 Revisão do Dia (<span id="heroSrsCount">0</span>)
+            </button>
+            <button type="button" class="btn btn-hero-secondary" id="trainReadMetasBtn">
+              ⚡ Só o que já li
             </button>
             <button type="button" class="btn btn-hero-secondary" id="trainTecPriorityBtn">
-              🎯 Meus 6 Erros TEC
+              🎯 6 Erros TEC
             </button>
             <button type="button" class="btn btn-hero-secondary" id="quickErrorsBtn">
               🔁 Erros (<span id="heroErrorCount">0</span>)
@@ -193,6 +196,8 @@
                 <div id="tipBox" class="tip-box hidden">
                   <strong>💡 Dica de Prova:</strong> <span id="tipText"></span>
                 </div>
+
+                <div id="srsNextNote" style="font-size:12px; font-weight:700; color:var(--primary); display:flex; align-items:center; gap:6px;"></div>
 
                 <div class="next-row">
                   <button type="button" class="btn btn-primary" id="nextQuestionBtn">
@@ -392,6 +397,36 @@
 
       <!-- ==================== TAB 5: REVISÃO & CONFIGURAÇÕES ==================== -->
       <section id="view-review" class="view-panel" aria-label="Revisão e Estatísticas">
+        <div class="card">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+            <div>
+              <h2 class="card-title">🧠 Ciclo de Revisão Espaçada (SRS)</h2>
+              <p class="card-desc">Automático: <strong>Erro → 1d</strong> • <strong>1º acerto → 3d</strong> • <strong>2º → 7d</strong> • <strong>3º → 15d</strong> • <strong>4º+ → 30d 🏆</strong></p>
+            </div>
+            <button type="button" class="btn btn-primary btn-sm" id="reviewTabSrsBtn">
+              🧠 Revisão do Dia (<span id="reviewSrsCount">0</span>)
+            </button>
+          </div>
+          <div class="kpi-grid">
+            <div class="kpi-card">
+              <div class="kpi-value" id="srsDueToday" style="color:var(--warning);">0</div>
+              <div class="kpi-label">Vencidas hoje</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-value" id="srsNext3d" style="color:var(--primary);">0</div>
+              <div class="kpi-label">Próx. 3 dias</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-value" id="srsMid">0</div>
+              <div class="kpi-label">Em 7–15 dias</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-value" id="srsMastered" style="color:var(--success);">0</div>
+              <div class="kpi-label">Dominadas (30d 🏆)</div>
+            </div>
+          </div>
+        </div>
+
         <div class="kpi-grid">
           <div class="kpi-card">
             <div class="kpi-value" id="kpiAnswered">0</div>
@@ -558,6 +593,7 @@
   <script defer src="js/bank-blocos6a10.js"></script>
   <script defer src="js/bank-fcc-hard.js"></script>
   <script defer src="js/bank-tec-priority.js"></script>
+  <script defer src="js/bank-expansion-fcc.js"></script>
   <script defer src="js/generator.js"></script>
   <script defer src="js/storage.js"></script>
   <script defer src="js/cloud-sync.js"></script>

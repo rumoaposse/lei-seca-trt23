@@ -15,6 +15,7 @@
     BANK_FCC_HARD = [],
     TEC_PRIORITY_METAS = [],
     TEC_PRIORITY_QUESTIONS = [],
+    BANK_EXPANSION_FCC = [],
     OFFICIAL_URLS = {},
     EXAM_DATE_ISO = '2027-05-16',
     Generator,
@@ -23,8 +24,15 @@
   } = global.LeiSeca;
 
   const BUILTIN_METAS = PLAN_140_METAS;
-  // Prioriza o pacote FCC Nível Superior e os 6 assuntos prioritários do TEC
-  const BUILTIN_BASE_QUESTIONS = [...TEC_PRIORITY_QUESTIONS, ...BANK_FCC_HARD, ...BANK_BLOCO1, ...BANK_BLOCOS2A5, ...BANK_BLOCOS6A10];
+  // Prioriza o pacote FCC Nível Superior, os 6 assuntos críticos do TEC e a Grande Expansão
+  const BUILTIN_BASE_QUESTIONS = [
+    ...TEC_PRIORITY_QUESTIONS,
+    ...BANK_FCC_HARD,
+    ...BANK_EXPANSION_FCC,
+    ...BANK_BLOCO1,
+    ...BANK_BLOCOS2A5,
+    ...BANK_BLOCOS6A10
+  ];
 
   const SAMPLE_TEC_TEXT = `Súmula nº 366 do TST. Não serão descontadas nem computadas como jornada extraordinária as variações de horário do registro de ponto não excedentes de cinco minutos, observado o limite máximo de dez minutos diários. Se ultrapassado esse limite, será considerada como extra a totalidade do tempo que exceder a jornada normal.
 
@@ -378,14 +386,174 @@ Art. 775. Os prazos estabelecidos neste Título serão contados em dias úteis, 
     if (tabName === 'radar') renderRadar();
   }
 
+  /* ---------- Motor de Revisão Espaçada (SRS: 1d -> 3d -> 7d -> 15d -> 30d) ---------- */
+  const DAY_MS = 86400000;
+
+  function computeNextSRS(prevStat, isHit, now) {
+    const prevStreak = (prevStat && typeof prevStat.streak === 'number')
+      ? prevStat.streak
+      : (prevStat && prevStat.lastResult === true ? 1 : 0);
+
+    if (!isHit) {
+      return {
+        streak: 0,
+        intervalDays: 1,
+        nextReviewAt: now + 1 * DAY_MS
+      };
+    }
+    const newStreak = prevStreak + 1;
+    let days = 3;
+    if (newStreak === 1) days = 3;
+    else if (newStreak === 2) days = 7;
+    else if (newStreak === 3) days = 15;
+    else days = 30;
+    return {
+      streak: newStreak,
+      intervalDays: days,
+      nextReviewAt: now + days * DAY_MS
+    };
+  }
+
+  function getDueReviewQuestions() {
+    const now = Date.now();
+    const allQs = getAllQuestions();
+    const dueList = [];
+    const seen = new Set();
+
+    // 1) Questões já respondidas cujo prazo SRS venceu hoje
+    for (const q of allQs) {
+      const st = appState.data.questionStats[q.id];
+      if (!st) continue;
+      const dueAt = st.nextReviewAt
+        ? st.nextReviewAt
+        : (st.lastResult === false ? (st.lastAt || 0) + DAY_MS : (st.lastAt || 0) + 3 * DAY_MS);
+      if (dueAt <= now) {
+        dueList.push({ q, overdueMs: now - dueAt, missed: st.lastResult === false });
+        seen.add(q.id);
+      }
+    }
+
+    // 2) Metas marcadas como "1ª L." há >= 24h que ainda têm questões inéditas para revisão de 24h
+    for (const [metaId, readAt] of Object.entries(appState.data.completedMetas || {})) {
+      if (!readAt || (now - Number(readAt)) < DAY_MS) continue;
+      const metaQs = allQs.filter(q => q.metaId === metaId && !seen.has(q.id));
+      const answeredCount = metaQs.filter(q => Boolean(appState.data.questionStats[q.id])).length;
+      if (answeredCount === 0 && metaQs.length > 0) {
+        metaQs.slice(0, 4).forEach(q => {
+          dueList.push({ q, overdueMs: now - Number(readAt), missed: false });
+          seen.add(q.id);
+        });
+      }
+    }
+
+    dueList.sort((a, b) => {
+      if (a.missed !== b.missed) return a.missed ? -1 : 1;
+      return b.overdueMs - a.overdueMs;
+    });
+    return dueList.map(x => x.q);
+  }
+
+  function getSrsBuckets() {
+    const now = Date.now();
+    let dueToday = 0;
+    let next3d = 0;
+    let mid = 0;
+    let mastered = 0;
+
+    for (const st of Object.values(appState.data.questionStats || {})) {
+      if (!st) continue;
+      const dueAt = st.nextReviewAt
+        ? st.nextReviewAt
+        : (st.lastResult === false ? (st.lastAt || 0) + DAY_MS : (st.lastAt || 0) + 3 * DAY_MS);
+      const daysLeft = (dueAt - now) / DAY_MS;
+
+      if (dueAt <= now) {
+        dueToday += 1;
+      } else if ((st.intervalDays || 0) >= 30) {
+        mastered += 1;
+      } else if (daysLeft <= 3) {
+        next3d += 1;
+      } else {
+        mid += 1;
+      }
+    }
+
+    // Soma também a fila de revisão de 24h das metas marcadas como lidas
+    const totalDue = Math.max(dueToday, getDueReviewQuestions().length);
+    return { dueToday: totalDue, next3d, mid, mastered };
+  }
+
+  function getMetaSrsBadgeHtml(metaId, qs) {
+    const now = Date.now();
+    const readAt = appState.data.completedMetas[metaId];
+    if (!readAt && !qs.some(q => Boolean(appState.data.questionStats[q.id]))) return '';
+
+    let dueInMeta = 0;
+    let soonestFuture = Infinity;
+    let answeredInMeta = 0;
+    let mastered30 = 0;
+
+    for (const q of qs) {
+      const st = appState.data.questionStats[q.id];
+      if (!st) continue;
+      answeredInMeta += 1;
+      const dueAt = st.nextReviewAt
+        ? st.nextReviewAt
+        : (st.lastResult === false ? (st.lastAt || 0) + DAY_MS : (st.lastAt || 0) + 3 * DAY_MS);
+      if (dueAt <= now) dueInMeta += 1;
+      else if (dueAt < soonestFuture) soonestFuture = dueAt;
+      if ((st.intervalDays || 0) >= 30) mastered30 += 1;
+    }
+
+    if (dueInMeta > 0 || (readAt && (now - Number(readAt)) >= DAY_MS && answeredInMeta === 0)) {
+      return '<span class="badge badge-custom">⏰ Rev. vencida</span>';
+    }
+    if (answeredInMeta > 0 && mastered30 === qs.length) {
+      return '<span class="badge badge-articles" style="color:var(--success);">🏆 Dominada (30d)</span>';
+    }
+    if (soonestFuture < Infinity) {
+      const d = Math.max(1, Math.ceil((soonestFuture - now) / DAY_MS));
+      return `<span class="badge badge-articles">📅 Rev. em ${d}d</span>`;
+    }
+    return '';
+  }
+
+  function startDailySrsSession() {
+    const saved = appState.data.activeSession;
+    if (saved && saved.mode === 'srs-daily' && saved.index < saved.questionIds.length) {
+      if (restoreSavedSessionIfAny()) {
+        showToast(`▶️ Retomando Revisão do Dia (${appState.session.index + 1}/${appState.session.questions.length})!`);
+        switchTab('quiz');
+        return;
+      }
+    }
+
+    const due = getDueReviewQuestions();
+    if (due.length === 0) {
+      showToast('🎉 Revisão do Dia 100% em dia! Marque novas metas ou treine os 6 Erros TEC.');
+      return;
+    }
+
+    startQuizSession({
+      title: `🧠 Revisão do Dia (${due.length})`,
+      mode: 'srs-daily',
+      metaId: null,
+      questions: applySessionLimit(due)
+    });
+  }
+
   /* ---------- Header & Accuracy ---------- */
   function renderHeaderIndicators() {
     $('streakPill').textContent = `🔥 ${appState.data.streak.count || 0}`;
     const errCount = appState.data.errorNotebook.length;
     $('heroErrorCount').textContent = errCount;
+    const dueCount = getDueReviewQuestions().length;
+    if ($('heroSrsCount')) $('heroSrsCount').textContent = dueCount;
+    if ($('reviewSrsCount')) $('reviewSrsCount').textContent = dueCount;
+    const totalNavBadge = errCount + dueCount;
     const badge = $('navErrorBadge');
-    if (errCount > 0) {
-      badge.textContent = errCount > 99 ? '99+' : String(errCount);
+    if (totalNavBadge > 0) {
+      badge.textContent = totalNavBadge > 99 ? '99+' : String(totalNavBadge);
       badge.classList.remove('hidden');
     } else {
       badge.classList.add('hidden');
@@ -511,6 +679,8 @@ Art. 775. Os prazos estabelecidos neste Título serão contados em dias úteis, 
         ? `<span class="badge badge-articles">Parte ${escapeHtml(meta.part)}</span>`
         : '';
 
+      const srsBadge = getMetaSrsBadgeHtml(meta.id, qs);
+
       const officialLinkHtml = meta.planaltoUrl
         ? `<a class="btn btn-secondary btn-sm" href="${escapeHtml(meta.planaltoUrl)}" target="_blank" rel="noopener noreferrer" title="Abrir norma oficial">📖 Lei</a>`
         : '';
@@ -526,6 +696,7 @@ Art. 775. Os prazos estabelecidos neste Título serão contados em dias úteis, 
               ${badgeHtml}
               ${cargoBadge}
               ${partBadge}
+              ${srsBadge}
             </div>
             <h3 class="meta-title">${escapeHtml(meta.law)}</h3>
           </div>
@@ -947,11 +1118,16 @@ Art. 775. Os prazos estabelecidos neste Título serão contados em dias úteis, 
     }
 
     Storage.updateStreak(appState.data);
-    const prev = appState.data.questionStats[q.id] || { correct: 0, wrong: 0, lastResult: null, lastAt: 0 };
+    const nowTs = Date.now();
+    const prev = appState.data.questionStats[q.id] || { correct: 0, wrong: 0, streak: 0, intervalDays: 1, nextReviewAt: 0, lastResult: null, lastAt: 0 };
     if (isHit) prev.correct += 1;
     else prev.wrong += 1;
+    const srs = computeNextSRS(prev, isHit, nowTs);
+    prev.streak = srs.streak;
+    prev.intervalDays = srs.intervalDays;
+    prev.nextReviewAt = srs.nextReviewAt;
     prev.lastResult = isHit;
-    prev.lastAt = Date.now();
+    prev.lastAt = nowTs;
     appState.data.questionStats[q.id] = prev;
 
     const errIdx = appState.data.errorNotebook.indexOf(q.id);
@@ -1010,6 +1186,17 @@ Art. 775. Os prazos estabelecidos neste Título serão contados em dias úteis, 
       $('tipText').textContent = q.tip;
     } else {
       tipBox.classList.add('hidden');
+    }
+
+    const srsEl = $('srsNextNote');
+    if (srsEl) {
+      if (!isHit) {
+        srsEl.textContent = '🔁 Revisão Espaçada (SRS): volta em 1 dia (amanhã) + salva no Caderno de Erros.';
+      } else if (prev.intervalDays >= 30) {
+        srsEl.textContent = `🏆 Dominada (${prev.streak} acertos seguidos)! Próxima revisão em 30 dias.`;
+      } else {
+        srsEl.textContent = `📅 Revisão Espaçada (SRS): agendada para daqui a ${prev.intervalDays} dias (${prev.streak}º acerto seguido).`;
+      }
     }
 
     const isLast = s.index + 1 >= s.questions.length;
@@ -1365,6 +1552,13 @@ Art. 775. Os prazos estabelecidos neste Título serão contados em dias úteis, 
   /* ---------- TAB 5: REVISÃO & CONFIGURAÇÕES ---------- */
   function renderReview() {
     const acc = computeOverallAccuracy();
+    const buckets = getSrsBuckets();
+    if ($('srsDueToday')) $('srsDueToday').textContent = String(buckets.dueToday);
+    if ($('srsNext3d')) $('srsNext3d').textContent = String(buckets.next3d);
+    if ($('srsMid')) $('srsMid').textContent = String(buckets.mid);
+    if ($('srsMastered')) $('srsMastered').textContent = String(buckets.mastered);
+    if ($('reviewSrsCount')) $('reviewSrsCount').textContent = String(buckets.dueToday);
+
     $('kpiAnswered').textContent = String(acc.total);
     $('kpiAccuracy').textContent = acc.total > 0 ? `${acc.percent}%` : '0%';
     $('kpiErrors').textContent = String(appState.data.errorNotebook.length);
@@ -1570,6 +1764,8 @@ Art. 775. Os prazos estabelecidos neste Título serão contados em dias úteis, 
       }
     }, 15000);
 
+    $('dailySrsBtn').addEventListener('click', startDailySrsSession);
+    $('reviewTabSrsBtn').addEventListener('click', startDailySrsSession);
     $('trainReadMetasBtn').addEventListener('click', startTrainReadMetas);
     $('trainTecPriorityBtn').addEventListener('click', startTecPrioritySession);
     $('quickErrorsBtn').addEventListener('click', startErrorsSession);

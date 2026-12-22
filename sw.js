@@ -3,7 +3,7 @@
    Garante que iPhone e PC recebam atualizações imediatas quando online
    ========================================================================== */
 
-const CACHE_NAME = 'lei-seca-trt23-v7';
+const CACHE_NAME = 'lei-seca-trt23-v8';
 const ASSETS = [
   './',
   './index.html',
@@ -15,6 +15,7 @@ const ASSETS = [
   './js/bank-blocos6a10.js',
   './js/bank-fcc-hard.js',
   './js/bank-tec-priority.js',
+  './js/bank-expansion-fcc.js',
   './js/generator.js',
   './js/storage.js',
   './js/cloud-sync.js',
