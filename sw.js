@@ -1,8 +1,9 @@
 /* ==========================================================================
-   Lei Seca Flash — Service Worker (PWA 100% Offline)
+   Lei Seca TRT 23 — Service Worker (Network-First com fallback offline)
+   Garante que iPhone e PC recebam atualizações imediatas quando online
    ========================================================================== */
 
-const CACHE_NAME = 'lei-seca-trt23-v4';
+const CACHE_NAME = 'lei-seca-trt23-v5';
 const ASSETS = [
   './',
   './index.html',
@@ -43,16 +44,20 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
+  const url = new URL(event.request.url);
+  // Nunca intercepta chamadas à API do GitHub (sincronização na nuvem)
+  if (url.origin !== self.location.origin) return;
+
+  // Network-First: tenta rede primeiro (sempre atualizado), cai para cache se offline
   event.respondWith(
-    caches.match(event.request).then((cached) => {
-      if (cached) return cached;
-      return fetch(event.request).then((response) => {
+    fetch(event.request)
+      .then((response) => {
         if (response && response.status === 200 && response.type === 'basic') {
           const clone = response.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
         }
         return response;
-      }).catch(() => caches.match('./index.html'));
-    })
+      })
+      .catch(() => caches.match(event.request).then((c) => c || caches.match('./index.html')))
   );
 });

@@ -197,8 +197,11 @@ Art. 775. Os prazos estabelecidos neste Título serão contados em dias úteis, 
       discBox.classList.add('hidden');
       connBox.classList.remove('hidden');
       if (appState.lastSyncAt) {
-        const hora = new Date(appState.lastSyncAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-        $('syncConnectedInfo').textContent = `✅ Nuvem privada ativa! Última sincronização às ${hora}. Seu progresso acompanha PC e iPhone automaticamente.`;
+        const hora = new Date(appState.lastSyncAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        const lidas = Object.keys(appState.data.completedMetas || {}).length;
+        const revisadas = Object.keys(appState.data.reviewedMetas || {}).length;
+        const resp = computeOverallAccuracy().total;
+        $('syncConnectedInfo').textContent = `✅ Nuvem ativa (${hora}) • ${lidas} lidas (1ª L.), ${revisadas} revisadas, ${resp} questões respondidas. Sincroniza automático a cada 15s entre PC e iPhone!`;
       }
     } else {
       badge.textContent = 'Desconectado';
@@ -211,18 +214,9 @@ Art. 775. Os prazos estabelecidos neste Título serão contados em dias úteis, 
   function scheduleCloudPush() {
     if (!CloudSync || !CloudSync.isConfigured()) return;
     if (appState.syncPushTimer) clearTimeout(appState.syncPushTimer);
-    appState.syncPushTimer = setTimeout(async () => {
-      try {
-        appState.syncStatus = 'syncing';
-        renderCloudSyncUI();
-        await CloudSync.pushState(appState.data);
-        appState.syncStatus = 'synced';
-        appState.lastSyncAt = Date.now();
-      } catch (_) {
-        appState.syncStatus = 'error';
-      }
-      renderCloudSyncUI();
-    }, 1400);
+    appState.syncPushTimer = setTimeout(() => {
+      runCloudSync(false);
+    }, 900);
   }
 
   async function runCloudSync(showFeedback) {
@@ -230,7 +224,7 @@ Art. 775. Os prazos estabelecidos neste Título serão contados em dias úteis, 
     try {
       appState.syncStatus = 'syncing';
       renderCloudSyncUI();
-      const res = await CloudSync.syncNow(appState.data);
+      const res = await CloudSync.syncNow(appState.data, { push: true });
       if (res && res.synced && res.state) {
         appState.data = res.state;
         appState.expandedVariantCache = null;
@@ -239,9 +233,12 @@ Art. 775. Os prazos estabelecidos neste Título serão contados em dias úteis, 
         appState.lastSyncAt = res.syncedAt || Date.now();
         applyTheme();
         renderHeaderIndicators();
-        if (appState.activeTab === 'metas') renderMetas();
+        renderMetas();
         if (appState.activeTab === 'review') renderReview();
-        if (showFeedback) showToast('☁️ Tudo sincronizado entre PC e celular!');
+        if (showFeedback) {
+          const lidas = Object.keys(appState.data.completedMetas || {}).length;
+          showToast(`☁️ Sincronizado! (${lidas} metas lidas na nuvem)`);
+        }
       }
       renderCloudSyncUI();
       return true;
@@ -543,11 +540,14 @@ Art. 775. Os prazos estabelecidos neste Título serão contados em dias úteis, 
   }
 
   async function toggleMetaRead(metaId) {
+    const now = Date.now();
     if (appState.data.completedMetas[metaId]) {
       delete appState.data.completedMetas[metaId];
+      appState.data.uncompletedMetas[metaId] = now;
       showToast('1ª Leitura desmarcada.');
     } else {
-      appState.data.completedMetas[metaId] = Date.now();
+      appState.data.completedMetas[metaId] = now;
+      delete appState.data.uncompletedMetas[metaId];
       showToast('✅ 1ª Leitura concluída! Já entrou no "Treinar só o que já li".');
     }
     await persist();
@@ -555,13 +555,17 @@ Art. 775. Os prazos estabelecidos neste Título serão contados em dias úteis, 
   }
 
   async function toggleMetaRev(metaId) {
+    const now = Date.now();
     if (appState.data.reviewedMetas[metaId]) {
       delete appState.data.reviewedMetas[metaId];
+      appState.data.unreviewedMetas[metaId] = now;
       showToast('Revisão (REV.) desmarcada.');
     } else {
-      appState.data.reviewedMetas[metaId] = Date.now();
+      appState.data.reviewedMetas[metaId] = now;
+      delete appState.data.unreviewedMetas[metaId];
       if (!appState.data.completedMetas[metaId]) {
-        appState.data.completedMetas[metaId] = Date.now();
+        appState.data.completedMetas[metaId] = now;
+        delete appState.data.uncompletedMetas[metaId];
       }
       showToast('🔁 Revisão (REV.) marcada!');
     }
@@ -1374,12 +1378,24 @@ Art. 775. Os prazos estabelecidos neste Título serão contados em dias úteis, 
       showToast('Sincronização desconectada neste aparelho.');
     });
 
-    // Ao voltar para a aba (ex.: trocou do PC para o iPhone), puxa progresso automaticamente
+    // Ao voltar para a aba, focar a janela ou reconectar à internet, puxa progresso da nuvem
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible' && CloudSync && CloudSync.isConfigured()) {
         runCloudSync(false);
       }
     });
+    window.addEventListener('focus', () => {
+      if (CloudSync && CloudSync.isConfigured()) runCloudSync(false);
+    });
+    window.addEventListener('online', () => {
+      if (CloudSync && CloudSync.isConfigured()) runCloudSync(false);
+    });
+    // Polling leve a cada 15s enquanto a tela estiver visível (permite ver PC ↔ iPhone ao vivo!)
+    setInterval(() => {
+      if (document.visibilityState === 'visible' && CloudSync && CloudSync.isConfigured()) {
+        runCloudSync(false);
+      }
+    }, 15000);
 
     $('trainReadMetasBtn').addEventListener('click', startTrainReadMetas);
     $('quickErrorsBtn').addEventListener('click', startErrorsSession);

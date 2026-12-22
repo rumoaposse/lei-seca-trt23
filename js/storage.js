@@ -9,13 +9,15 @@
   const STORAGE_KEY = 'lei_seca_flash_state_v1';
 
   const DEFAULT_STATE = {
-    completedMetas: {},   // { [metaId]: timestamp } — 1ª Leitura (1ª L.)
-    reviewedMetas: {},    // { [metaId]: timestamp } — Revisão (REV.)
-    questionStats: {},    // { [qId]: { correct: number, wrong: number, lastResult: boolean, lastAt: number } }
-    errorNotebook: [],    // string[] of question IDs
-    bookmarks: [],        // string[] of question IDs
-    customMetas: [],      // Meta[] (inclui Cadernos de Erros do TEC)
-    customQuestions: [],  // Question[] (banco expansível do usuário por assunto/meta)
+    completedMetas: {},     // { [metaId]: timestamp } — 1ª Leitura (1ª L.)
+    uncompletedMetas: {},   // { [metaId]: timestamp } — tombstones para sincronizar desmarcação
+    reviewedMetas: {},      // { [metaId]: timestamp } — Revisão (REV.)
+    unreviewedMetas: {},    // { [metaId]: timestamp } — tombstones para sincronizar desmarcação REV.
+    questionStats: {},      // { [qId]: { correct: number, wrong: number, lastResult: boolean, lastAt: number } }
+    errorNotebook: [],      // string[] of question IDs
+    bookmarks: [],          // string[] of question IDs
+    customMetas: [],        // Meta[] (inclui Cadernos de Erros do TEC)
+    customQuestions: [],    // Question[] (banco expansível do usuário por assunto/meta)
     streak: {
       count: 0,
       lastStudyDate: null // 'YYYY-MM-DD'
@@ -41,7 +43,9 @@
     if (!raw || typeof raw !== 'object') return base;
     return {
       completedMetas: raw.completedMetas && typeof raw.completedMetas === 'object' ? raw.completedMetas : {},
+      uncompletedMetas: raw.uncompletedMetas && typeof raw.uncompletedMetas === 'object' ? raw.uncompletedMetas : {},
       reviewedMetas: raw.reviewedMetas && typeof raw.reviewedMetas === 'object' ? raw.reviewedMetas : {},
+      unreviewedMetas: raw.unreviewedMetas && typeof raw.unreviewedMetas === 'object' ? raw.unreviewedMetas : {},
       questionStats: raw.questionStats && typeof raw.questionStats === 'object' ? raw.questionStats : {},
       errorNotebook: Array.isArray(raw.errorNotebook) ? raw.errorNotebook : [],
       bookmarks: Array.isArray(raw.bookmarks) ? raw.bookmarks : [],

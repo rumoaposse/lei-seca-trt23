@@ -1,7 +1,6 @@
 /* ==========================================================================
    Lei Seca TRT 23 — Sincronização Privada na Nuvem (GitHub Gist Secreto)
-   100% Grátis • Sem Servidor • Mesclagem Inteligente PC ↔ iPhone
-   O token fica salvo SOMENTE no aparelho local (nunca no código/repositório).
+   v2: Cache-buster anti-Safari, merge com desmarcação (tombstones) e pull+merge antes de push
    ========================================================================== */
 
 (function (global) {
@@ -50,17 +49,30 @@
     const token = getToken();
     if (!token) throw new Error('Token não configurado.');
     const opts = options || {};
-    const resp = await fetch(`${API_BASE}${path}`, {
-      method: opts.method || 'GET',
-      headers: {
-        'Accept': 'application/vnd.github+json',
-        'Authorization': `Bearer ${token}`,
-        'Content-Type': 'application/json',
-        'X-GitHub-Api-Version': '2022-11-28'
-      },
+    const method = (opts.method || 'GET').toUpperCase();
+
+    // Cache-buster obrigatório em GET para o Safari iOS nunca devolver resposta antiga do Gist
+    let finalPath = path;
+    if (method === 'GET') {
+      finalPath += (path.includes('?') ? '&' : '?') + `_t=${Date.now()}`;
+    }
+
+    const headers = {
+      'Accept': 'application/vnd.github+json',
+      'Authorization': `Bearer ${token}`,
+      'X-GitHub-Api-Version': '2022-11-28'
+    };
+    if (opts.body) {
+      headers['Content-Type'] = 'application/json';
+    }
+
+    const resp = await fetch(`${API_BASE}${finalPath}`, {
+      method,
+      headers,
       body: opts.body ? JSON.stringify(opts.body) : undefined,
       cache: 'no-store'
     });
+
     if (!resp.ok) {
       let msg = `Erro HTTP ${resp.status}`;
       try {
@@ -74,9 +86,6 @@
     return resp.json();
   }
 
-  /**
-   * Localiza o Gist secreto existente da conta ou cria um novo se ainda não existir.
-   */
   async function findOrCreateGist(initialState) {
     const savedId = getGistId();
     if (savedId) {
@@ -89,17 +98,18 @@
       }
     }
 
-    // Procura nos Gists recentes da conta pelo arquivo exato
     const list = await ghRequest('/gists?per_page=50');
     if (Array.isArray(list)) {
-      const found = list.find(g => g && g.files && g.files[GIST_FILENAME]);
-      if (found) {
-        setGistId(found.id);
-        return ghRequest(`/gists/${found.id}`);
+      // Ordena pelo mais recentemente atualizado para garantir o mesmo Gist em todos os aparelhos
+      const matches = list
+        .filter(g => g && g.files && g.files[GIST_FILENAME])
+        .sort((a, b) => new Date(b.updated_at || 0) - new Date(a.updated_at || 0));
+      if (matches.length > 0) {
+        setGistId(matches[0].id);
+        return ghRequest(`/gists/${matches[0].id}`);
       }
     }
 
-    // Cria Gist secreto (public: false)
     const created = await ghRequest('/gists', {
       method: 'POST',
       body: {
@@ -116,33 +126,43 @@
     return created;
   }
 
-  /**
-   * Mesclagem inteligente sem perda de dados (CRDT simplificado):
-   * combina progresso feito no PC e no iPhone mesmo após uso offline.
-   */
+  function mergeTimestampFlags(localOn, localOff, remoteOn, remoteOff) {
+    const allIds = new Set([
+      ...Object.keys(localOn || {}),
+      ...Object.keys(localOff || {}),
+      ...Object.keys(remoteOn || {}),
+      ...Object.keys(remoteOff || {})
+    ]);
+    const outOn = {};
+    const outOff = {};
+    for (const id of allIds) {
+      const onTs = Math.max(Number(localOn[id]) || 0, Number(remoteOn[id]) || 0);
+      const offTs = Math.max(Number(localOff[id]) || 0, Number(remoteOff[id]) || 0);
+      if (onTs >= offTs && onTs > 0) {
+        outOn[id] = onTs;
+      } else if (offTs > 0) {
+        outOff[id] = offTs;
+      }
+    }
+    return { on: outOn, off: outOff };
+  }
+
   function mergeStates(local, remote) {
     const Storage = global.LeiSeca.Storage;
     const L = Storage.mergeWithDefaults(local);
     const R = Storage.mergeWithDefaults(remote);
-
     const merged = Storage.cloneDefault();
 
-    // 1) Metas lidas (1ª L.) e revisadas (REV.) — união preservando o timestamp mais recente
-    merged.completedMetas = Object.assign({}, R.completedMetas, L.completedMetas);
-    for (const k of Object.keys(R.completedMetas)) {
-      if (L.completedMetas[k]) {
-        merged.completedMetas[k] = Math.max(Number(L.completedMetas[k]) || 0, Number(R.completedMetas[k]) || 0);
-      }
-    }
+    // 1) Metas 1ª L. e REV. com suporte a marcação E desmarcação (último clique vence!)
+    const readRes = mergeTimestampFlags(L.completedMetas, L.uncompletedMetas, R.completedMetas, R.uncompletedMetas);
+    merged.completedMetas = readRes.on;
+    merged.uncompletedMetas = readRes.off;
 
-    merged.reviewedMetas = Object.assign({}, R.reviewedMetas, L.reviewedMetas);
-    for (const k of Object.keys(R.reviewedMetas)) {
-      if (L.reviewedMetas[k]) {
-        merged.reviewedMetas[k] = Math.max(Number(L.reviewedMetas[k]) || 0, Number(R.reviewedMetas[k]) || 0);
-      }
-    }
+    const revRes = mergeTimestampFlags(L.reviewedMetas, L.unreviewedMetas, R.reviewedMetas, R.unreviewedMetas);
+    merged.reviewedMetas = revRes.on;
+    merged.unreviewedMetas = revRes.off;
 
-    // 2) Estatísticas por questão — mantém a que tiver mais respostas ou lastAt mais recente
+    // 2) Estatísticas por questão
     const allQIds = new Set([...Object.keys(L.questionStats), ...Object.keys(R.questionStats)]);
     for (const qid of allQIds) {
       const ls = L.questionStats[qid];
@@ -150,27 +170,17 @@
       if (ls && !rs) merged.questionStats[qid] = ls;
       else if (rs && !ls) merged.questionStats[qid] = rs;
       else {
-        const lTotal = (ls.correct || 0) + (ls.wrong || 0);
-        const rTotal = (rs.correct || 0) + (rs.wrong || 0);
-        if ((ls.lastAt || 0) > (rs.lastAt || 0) || (ls.lastAt === rs.lastAt && lTotal >= rTotal)) {
-          merged.questionStats[qid] = {
-            correct: Math.max(ls.correct || 0, rs.correct || 0),
-            wrong: Math.max(ls.wrong || 0, rs.wrong || 0),
-            lastResult: ls.lastResult,
-            lastAt: Math.max(ls.lastAt || 0, rs.lastAt || 0)
-          };
-        } else {
-          merged.questionStats[qid] = {
-            correct: Math.max(ls.correct || 0, rs.correct || 0),
-            wrong: Math.max(ls.wrong || 0, rs.wrong || 0),
-            lastResult: rs.lastResult,
-            lastAt: Math.max(ls.lastAt || 0, rs.lastAt || 0)
-          };
-        }
+        const useLocal = (ls.lastAt || 0) >= (rs.lastAt || 0);
+        merged.questionStats[qid] = {
+          correct: Math.max(ls.correct || 0, rs.correct || 0),
+          wrong: Math.max(ls.wrong || 0, rs.wrong || 0),
+          lastResult: useLocal ? ls.lastResult : rs.lastResult,
+          lastAt: Math.max(ls.lastAt || 0, rs.lastAt || 0)
+        };
       }
     }
 
-    // 3) Metas e questões personalizadas (Erros do TEC e bancos ampliados) — união por ID
+    // 3) Metas e questões personalizadas (Erros do TEC e bancos ampliados)
     const metaMap = new Map();
     [...R.customMetas, ...L.customMetas].forEach(m => { if (m && m.id) metaMap.set(m.id, m); });
     merged.customMetas = Array.from(metaMap.values()).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
@@ -179,14 +189,11 @@
     [...R.customQuestions, ...L.customQuestions].forEach(q => { if (q && q.id) qMap.set(q.id, q); });
     merged.customQuestions = Array.from(qMap.values());
 
-    // 4) Caderno de Erros & Favoritas — união, removendo do Caderno de Erros o que foi acertado depois em modo revisão
-    const errSet = new Set([...L.errorNotebook, ...R.errorNotebook]);
-    merged.errorNotebook = Array.from(errSet);
+    // 4) Caderno de Erros e Favoritas
+    merged.errorNotebook = Array.from(new Set([...L.errorNotebook, ...R.errorNotebook]));
+    merged.bookmarks = Array.from(new Set([...L.bookmarks, ...R.bookmarks]));
 
-    const favSet = new Set([...L.bookmarks, ...R.bookmarks]);
-    merged.bookmarks = Array.from(favSet);
-
-    // 5) Streak — mantém data mais recente e maior contagem
+    // 5) Streak
     if ((R.streak.lastStudyDate || '') > (L.streak.lastStudyDate || '')) {
       merged.streak = {
         count: Math.max(L.streak.count || 0, R.streak.count || 0),
@@ -199,80 +206,91 @@
       };
     }
 
-    // 6) Preferências do aparelho local preservadas
     merged.settings = Object.assign({}, R.settings, L.settings);
     merged.updatedAt = Date.now();
     return merged;
   }
 
+  let syncInFlight = null;
+
   /**
-   * Puxa da nuvem, mescla com o estado local e envia o resultado consolidado.
+   * Sempre faz Pull -> Merge -> Push (se houver diferença ou forcePush=true).
+   * Evita sobrescrever dados do outro aparelho!
    */
-  async function syncNow(localState) {
+  async function syncNow(localState, options) {
     if (!isConfigured()) {
       return { synced: false, reason: 'not_configured', state: localState };
     }
+    if (syncInFlight) return syncInFlight;
 
-    const gist = await findOrCreateGist(localState);
-    let remoteState = null;
-    try {
-      const fileObj = gist.files && gist.files[GIST_FILENAME];
-      if (fileObj) {
-        if (fileObj.truncated && fileObj.raw_url) {
-          const rawResp = await fetch(fileObj.raw_url, { cache: 'no-store' });
-          remoteState = await rawResp.json();
-        } else if (fileObj.content) {
-          remoteState = JSON.parse(fileObj.content);
-        }
-      }
-    } catch (_) {
-      remoteState = null;
-    }
+    const opts = options || {};
+    const shouldPush = opts.push !== false;
 
-    const consolidated = remoteState ? mergeStates(localState, remoteState) : localState;
-
-    await ghRequest(`/gists/${gist.id}`, {
-      method: 'PATCH',
-      body: {
-        description: GIST_DESCRIPTION,
-        files: {
-          [GIST_FILENAME]: {
-            content: JSON.stringify(consolidated, null, 2)
+    syncInFlight = (async () => {
+      const gist = await findOrCreateGist(localState);
+      let remoteState = null;
+      let rawRemoteText = '';
+      try {
+        const fileObj = gist.files && gist.files[GIST_FILENAME];
+        if (fileObj) {
+          if (fileObj.truncated && fileObj.raw_url) {
+            const rawResp = await fetch(`${fileObj.raw_url}?_t=${Date.now()}`, { cache: 'no-store' });
+            rawRemoteText = await rawResp.text();
+            remoteState = JSON.parse(rawRemoteText);
+          } else if (fileObj.content) {
+            rawRemoteText = fileObj.content;
+            remoteState = JSON.parse(fileObj.content);
           }
         }
+      } catch (_) {
+        remoteState = null;
       }
-    });
 
-    return {
-      synced: true,
-      gistId: gist.id,
-      state: consolidated,
-      syncedAt: Date.now()
-    };
+      const consolidated = remoteState ? mergeStates(localState, remoteState) : localState;
+
+      // Compara sem updatedAt para evitar PATCH desnecessário em polling periódico
+      const stripMeta = (obj) => {
+        if (!obj) return '';
+        const copy = Object.assign({}, obj);
+        delete copy.updatedAt;
+        return JSON.stringify(copy);
+      };
+
+      const changedFromRemote = !remoteState || stripMeta(consolidated) !== stripMeta(remoteState);
+
+      if (shouldPush && changedFromRemote) {
+        await ghRequest(`/gists/${gist.id}`, {
+          method: 'PATCH',
+          body: {
+            description: GIST_DESCRIPTION,
+            files: {
+              [GIST_FILENAME]: {
+                content: JSON.stringify(consolidated, null, 2)
+              }
+            }
+          }
+        });
+      }
+
+      return {
+        synced: true,
+        gistId: gist.id,
+        state: consolidated,
+        changedLocal: stripMeta(consolidated) !== stripMeta(localState),
+        syncedAt: Date.now()
+      };
+    })();
+
+    try {
+      return await syncInFlight;
+    } finally {
+      syncInFlight = null;
+    }
   }
 
-  /**
-   * Envia rapidamente o estado local atualizado para o Gist já pareado.
-   */
   async function pushState(localState) {
-    if (!isConfigured()) return false;
-    const gistId = getGistId();
-    if (!gistId) {
-      await syncNow(localState);
-      return true;
-    }
-    const payload = Object.assign({}, localState, { updatedAt: Date.now() });
-    await ghRequest(`/gists/${gistId}`, {
-      method: 'PATCH',
-      body: {
-        files: {
-          [GIST_FILENAME]: {
-            content: JSON.stringify(payload, null, 2)
-          }
-        }
-      }
-    });
-    return true;
+    // Nunca faz PATCH cego: sempre mescla com o remoto antes de enviar!
+    return syncNow(localState, { push: true });
   }
 
   global.LeiSeca = global.LeiSeca || {};
